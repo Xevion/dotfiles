@@ -10,7 +10,7 @@ tsv="$db.tsv"
 rm -f "$db" "$db.wal"
 
 # The CSV sniffer reads its input twice, so a pipe will not do: stage a file.
-/usr/bin/find "$root" -xdev -printf '%D\t%i\t%n\t%y\t%s\t%b\t%T@\t%p\n' > "$tsv" 2> "$err"
+/usr/bin/find "$root" -xdev -printf '%D\t%i\t%n\t%y\t%s\t%b\t%T@\t%p\n' > "$tsv" 2> "$err" || [ $? -eq 1 ]  # 1 = some dirs unreadable
 
 duckdb "$db" -c "
 CREATE TABLE files AS

@@ -90,6 +90,32 @@ Notes for writing your own queries:
 - **Hardlinks.** Deleting one link frees nothing until the last link goes, so a tree can vanish from the index while `df` barely moves. This matters for `uv`/`pnpm`/Nix stores and Steam/game installs. To size a tree the way `df` will feel it, sum only single-link files: `find DIR -type f -links 1 -printf '%s\n'`. Trace survivors with `find ROOT -inum N`.
 - **Root-owned bind mounts** (Docker volumes) cannot be removed by the user; delete them through a container (`docker run --rm -v DIR:/x IMAGE rm -rf /x/...`).
 
+### Claude Code scratch dirs
+
+`/tmp/claude-<uid>/<cwd-slug>/<session-id>/` holds each session's scratchpad and task output, and is never cleaned. The user knows sessions by kitty tab title, not ID, so always present them that way:
+
+```sh
+~/.claude/skills/disk-reclaim/claude-tmp.py --min-mb 50     # table; --json for scripting
+```
+
+- `live`: a running Claude process owns it (`~/.claude/sessions/<pid>.json` maps pid to sessionId); the tab title comes from `kitty @ ls` by matching that pid.
+- `in-use`: no live session, but some process has its cwd or an open file inside. Do not delete.
+- `dead`: title from the transcript's last `custom-title`, else `ai-title` (the same text kitty showed in the tab), else the first prompt. The transcript is looked up across all project dirs because a project rename moves it but not the scratch dir.
+- A live session's state column shows its registry status (`idle`, `busy`, `waiting`, `shell`). Transcripts are rewritten often, so idle hours do not reveal paused sessions; rank closing candidates by scratch size.
+- Never delete a `live` or `in-use` dir.
+
+### Claude Code transcripts
+
+`~/.claude/projects/<slug>/<sid>.jsonl` plus `<sid>/` (subagents, tool results). The user keeps them but does not need old ones resumable, so archive rather than delete:
+
+```sh
+~/.claude/skills/disk-reclaim/claude-archive.py archive --dry-run   # default --min-idle-days 7, skips live sessions
+~/.claude/skills/disk-reclaim/claude-archive.py list [query]        # search the archive by title, id or project
+~/.claude/skills/disk-reclaim/claude-archive.py extract <sid>       # restore one session so --resume works again
+```
+
+Archives are `~/.claude/archive/<slug>/<date>.tar.zst` with an `index.tsv`. One long-window (`--long=30`) archive per project compresses about 7x because subagent transcripts repeat the same prompts; per-file zstd manages about 3.5x. Dead dirs are deletable on confirmation, but screenshots, renders and captures inside them still fall under the never-delete rule, so list those first.
+
 ## 4. Triage by category
 
 | Category | Examples | Treatment |
