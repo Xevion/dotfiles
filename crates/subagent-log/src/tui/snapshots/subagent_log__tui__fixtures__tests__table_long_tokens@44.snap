@@ -1,0 +1,23 @@
+---
+source: src/tui/fixtures.rs
+expression: screen
+---
+┌────────┬─────────────────────────────────┐
+│ Item   │ Location                        │
+├────────┼─────────────────────────────────┤
+│ config │ /home/user/projects/some-very-l │
+│        │ ong-project-name/crates/inner-c │
+│        │ rate-name/src/module/submodule/ │
+│        │ file_with_a_long_name.rs        │
+├────────┼─────────────────────────────────┤
+│ link   │ https://github.com/example-org/ │
+│        │ example-repository/pull/12345/f │
+│        │ iles#diff-0123456789abcdef01234 │
+│        │ 56789abcdef0123456789abcdef     │
+├────────┼─────────────────────────────────┤
+│ hash   │ 0123456789abcdef0123456789abcde │
+│        │ f0123456789abcdef0123456789abcd │
+│        │ ef                              │
+├────────┼─────────────────────────────────┤
+│ short  │ ok                              │
+└────────┴─────────────────────────────────┘

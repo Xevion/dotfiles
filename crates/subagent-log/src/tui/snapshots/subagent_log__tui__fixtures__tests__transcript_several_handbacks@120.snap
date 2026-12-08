@@ -1,0 +1,57 @@
+---
+source: src/tui/fixtures.rs
+expression: "screen_text(&transcript_pane(&transcript, width + 2))"
+---
+── prompt ──
+Two parts.
+
+── handback ──
+Three things to know.
+
+┌───────┬───────┐
+│ Name  │ Count │
+├───────┼───────┤
+│ alpha │ 3     │
+│ beta  │ 12    │
+│ gamma │ 7     │
+└───────┴───────┘
+
+That is all.
+
+── handback (not delivered) ──
+┌───────┬──────────────┬─────────┬────────┬────────┬─────────┬──────────┬──────────────────┬───────────┐
+│ Run   │ Suite        │ Status  │ Passed │ Failed │ Skipped │ Duration │ Started          │ Host      │
+├───────┼──────────────┼─────────┼────────┼────────┼─────────┼──────────┼──────────────────┼───────────┤
+│ 14152 │ client_suite │ done    │ 1043   │ 12     │ 5       │ 41m 08s  │ 2026-12-04 09:12 │ runner-03 │
+│ 14160 │ client_suite │ done    │ 38     │ 2      │ 0       │ 3m 11s   │ 2026-12-04 11:40 │ runner-01 │
+│ 16173 │ fight        │ stalled │ 190    │ 0      │ 22      │ 18m 55s  │ 2026-12-07 08:02 │ runner-07 │
+│ 16197 │ fight        │ dead    │ 12     │ 1      │ 0       │ 0m 48s   │ 2026-12-07 10:31 │ runner-02 │
+└───────┴──────────────┴─────────┴────────┴────────┴─────────┴──────────┴──────────────────┴───────────┘
+
+── assistant ──
+# Heading one
+
+Some bold, italic, inline code, strike and a link (https://example.com) in a paragraph that is long enough to need
+wrapping on a narrow pane, because narrow panes are where wrapping bugs live.
+
+## Heading two
+
+- bullet one
+- bullet two with a long line that wraps around the edge of the pane and keeps going for a while
+    - nested bullet
+        - doubly nested bullet
+- [ ] open task
+- [x] done task
+
+1. numbered one
+2. numbered two
+    1. nested numbered
+3. numbered ten
+
+> A block quote that is long enough to wrap around the edge of a narrow pane and show how the quote bar is continued.
+>
+> Second quoted paragraph.
+
+---
+
+Final paragraph.

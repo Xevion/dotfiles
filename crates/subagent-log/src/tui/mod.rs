@@ -1,4 +1,10 @@
+mod doc;
+#[cfg(test)]
+mod fixtures;
+mod flow;
 mod render;
+mod sanitize;
+mod table;
 mod view;
 mod wrap;
 
@@ -10,7 +16,7 @@ use std::time::{Duration, Instant, SystemTime};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use crossterm::event::{Event, KeyCode, KeyEventKind};
 use ratatui::style::Stylize as _;
-use ratatui::text::{Line, Text};
+use ratatui::text::Line;
 use ratatui::widgets::ListState;
 use snafu::ResultExt as _;
 
@@ -19,6 +25,7 @@ use crate::index::{Indexer, Run};
 use crate::paths::ShortenExt as _;
 use crate::transcript::Transcript;
 use crate::watch::Watch;
+use doc::Doc;
 use wrap::WrapIndex;
 
 /// Redraw cadence while idle, so relative timestamps and run states keep
@@ -78,8 +85,8 @@ pub struct Preview {
     pub agent_id: String,
     pub mtime: SystemTime,
     pub title: String,
-    pub report: Text<'static>,
-    pub transcript: Text<'static>,
+    pub report: Doc,
+    pub transcript: Doc,
 }
 
 /// Scans never overlap: one asked for mid-scan runs right after it.
@@ -100,6 +107,8 @@ struct PreviewRequest {
 struct WrapCache {
     revision: u64,
     width: u16,
+    /// The preview laid out for `width`.
+    lines: Vec<Line<'static>>,
     index: WrapIndex,
 }
 
@@ -672,9 +681,12 @@ fn spawn_preview_worker(requests: Receiver<PreviewRequest>, events: Sender<AppEv
                     render::transcript_text(&transcript),
                 ),
                 Err(e) => {
-                    let notice =
-                        Text::from(Line::from(format!("(could not read transcript: {e})")).red());
-                    (notice.clone(), notice)
+                    let notice = || {
+                        Doc::from_lines(vec![
+                            Line::from(format!("(could not read transcript: {e})")).red(),
+                        ])
+                    };
+                    (notice(), notice())
                 }
             };
             let preview = Preview {
@@ -843,8 +855,8 @@ mod tests {
             agent_id: id.to_string(),
             mtime,
             title: String::new(),
-            report: Text::default(),
-            transcript: Text::default(),
+            report: Doc::default(),
+            transcript: Doc::default(),
         }
     }
 
@@ -877,8 +889,8 @@ mod tests {
             agent_id: "other".to_string(),
             mtime: SystemTime::UNIX_EPOCH,
             title: String::new(),
-            report: Text::default(),
-            transcript: Text::default(),
+            report: Doc::default(),
+            transcript: Doc::default(),
         });
         check!(app.preview.is_none());
     }

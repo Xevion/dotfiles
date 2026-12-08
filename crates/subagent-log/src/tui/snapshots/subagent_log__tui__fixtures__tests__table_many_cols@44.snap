@@ -1,0 +1,43 @@
+---
+source: src/tui/fixtures.rs
+expression: screen
+---
+▎ 14152
+▎   Suite    client_suite
+▎   Status   done
+▎   Passed   1043
+▎   Failed   12
+▎   Skipped  5
+▎   Duration 41m 08s
+▎   Started  2026-12-04 09:12
+▎   Host     runner-03
+
+▎ 14160
+▎   Suite    client_suite
+▎   Status   done
+▎   Passed   38
+▎   Failed   2
+▎   Skipped  0
+▎   Duration 3m 11s
+▎   Started  2026-12-04 11:40
+▎   Host     runner-01
+
+▎ 16173
+▎   Suite    fight
+▎   Status   stalled
+▎   Passed   190
+▎   Failed   0
+▎   Skipped  22
+▎   Duration 18m 55s
+▎   Started  2026-12-07 08:02
+▎   Host     runner-07
+
+▎ 16197
+▎   Suite    fight
+▎   Status   dead
+▎   Passed   12
+▎   Failed   1
+▎   Skipped  0
+▎   Duration 0m 48s
+▎   Started  2026-12-07 10:31
+▎   Host     runner-02

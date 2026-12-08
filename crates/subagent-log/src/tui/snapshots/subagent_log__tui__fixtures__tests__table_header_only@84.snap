@@ -1,0 +1,8 @@
+---
+source: src/tui/fixtures.rs
+expression: screen
+---
+┌──────────┬───────┬───────┐
+│ Provider │ Count │ Notes │
+├──────────┼───────┼───────┤
+└──────────┴───────┴───────┘

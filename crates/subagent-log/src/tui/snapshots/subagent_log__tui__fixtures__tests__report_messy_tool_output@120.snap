@@ -1,0 +1,5 @@
+---
+source: src/tui/fixtures.rs
+expression: screen_text(&report)
+---
+日本語の結果 🚀

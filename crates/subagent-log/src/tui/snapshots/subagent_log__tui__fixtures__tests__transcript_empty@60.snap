@@ -1,0 +1,5 @@
+---
+source: src/tui/fixtures.rs
+expression: "screen_text(&transcript_pane(&transcript, width + 2))"
+---
+(empty transcript)

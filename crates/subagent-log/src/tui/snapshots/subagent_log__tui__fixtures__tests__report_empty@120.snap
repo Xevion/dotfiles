@@ -1,0 +1,7 @@
+---
+source: src/tui/fixtures.rs
+expression: screen_text(&report)
+---
+── inconclusive: did not close normally ──
+
+(no assistant turns found in this transcript)

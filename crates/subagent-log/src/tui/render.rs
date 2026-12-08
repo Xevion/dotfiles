@@ -2,36 +2,40 @@
 //! thread so the UI thread only ever draws finished lines.
 
 use ratatui::style::{Color, Modifier, Style, Stylize as _};
-use ratatui::text::{Line, Span, Text};
+use ratatui::text::{Line, Span};
 
+use super::doc::{self, Block, Doc};
+use super::sanitize::clean;
 use crate::transcript::{Delivery, Entry, Report, Section, Transcript};
 
 const RULE: &str = "\u{2500}\u{2500}";
 
-pub fn report_text(report: &Report) -> Text<'static> {
+pub fn report_text(report: &Report) -> Doc {
     // A lone closing message is the whole report; anything else says how
     // it was delivered.
     let labelled = !matches!(report.sections.as_slice(), [Section::Closing(_)]);
-    let mut lines: Vec<Line<'static>> = Vec::new();
+    let mut doc = Doc::default();
 
     for (i, section) in report.sections.iter().enumerate() {
         if i > 0 {
-            lines.push(Line::default());
+            doc.push_lines(vec![Line::default()]);
         }
         if labelled {
-            lines.push(section_header(section, report.sections.len() == 1));
-            lines.push(Line::default());
+            doc.push_lines(vec![
+                section_header(section, report.sections.len() == 1),
+                Line::default(),
+            ]);
         }
         match section {
             Section::Inconclusive(last_seen) => {
-                lines.push(Line::from(last_seen.clone()).dim());
+                doc.push_lines(vec![Line::from(clean(last_seen)).dim()]);
             }
             Section::Handback { text, .. }
             | Section::SendMessage(text)
-            | Section::Closing(text) => lines.extend(markdown(text)),
+            | Section::Closing(text) => doc.push_blocks(markdown(text)),
         }
     }
-    Text::from(lines)
+    doc
 }
 
 fn section_header(section: &Section, alone: bool) -> Line<'static> {
@@ -56,8 +60,8 @@ fn section_header(section: &Section, alone: bool) -> Line<'static> {
     Line::from(format!("{RULE} {title} {RULE}")).style(style.add_modifier(Modifier::BOLD))
 }
 
-pub fn transcript_text(transcript: &Transcript) -> Text<'static> {
-    let mut lines: Vec<Line<'static>> = Vec::new();
+pub fn transcript_text(transcript: &Transcript) -> Doc {
+    let mut doc = Doc::default();
     let mut seen_prompt = false;
 
     for entry in &transcript.entries {
@@ -69,25 +73,30 @@ pub fn transcript_text(transcript: &Transcript) -> Text<'static> {
                     "prompt"
                 };
                 seen_prompt = true;
-                block_header(&mut lines, title, Color::Blue);
-                lines.extend(text.lines().map(|l| Line::from(l.to_string()).dim()));
+                block_header(&mut doc, title, Color::Blue);
+                doc.push_lines(
+                    clean(text)
+                        .lines()
+                        .map(|l| Line::from(l.to_string()).dim())
+                        .collect(),
+                );
             }
             Entry::Text(text) => {
-                block_header(&mut lines, "assistant", Color::Cyan);
-                lines.extend(markdown(text));
+                block_header(&mut doc, "assistant", Color::Cyan);
+                doc.push_blocks(markdown(text));
             }
             Entry::ToolCall { name, summary } => {
                 let mut spans = vec![
                     Span::styled("  \u{203a} ", Style::new().fg(Color::DarkGray)),
-                    Span::styled(name.clone(), Style::new().fg(Color::Yellow)),
+                    Span::styled(clean(name), Style::new().fg(Color::Yellow)),
                 ];
                 if !summary.is_empty() {
                     spans.push(Span::styled(
-                        format!("  {summary}"),
+                        format!("  {}", clean(summary).replace('\n', " ")),
                         Style::new().fg(Color::DarkGray),
                     ));
                 }
-                lines.push(Line::from(spans));
+                doc.push_lines(vec![Line::from(spans)]);
             }
             Entry::ToolResult { text, is_error } => {
                 let style = if *is_error {
@@ -95,9 +104,13 @@ pub fn transcript_text(transcript: &Transcript) -> Text<'static> {
                 } else {
                     Style::new().fg(Color::DarkGray)
                 };
-                lines.extend(
-                    text.lines()
-                        .map(|l| Line::from(Span::styled(format!("    {l}"), style))),
+                doc.push_code(
+                    clean(text)
+                        .lines()
+                        .map(|l| {
+                            Line::from(vec![Span::raw("    "), Span::styled(l.to_string(), style)])
+                        })
+                        .collect(),
                 );
             }
             Entry::Handback { text, delivery } => {
@@ -106,49 +119,39 @@ pub fn transcript_text(transcript: &Transcript) -> Text<'static> {
                     Delivery::Failed => ("handback (not delivered)", Color::Red),
                     Delivery::Unconfirmed => ("handback (delivery unconfirmed)", Color::Yellow),
                 };
-                block_header(&mut lines, label, color);
-                lines.extend(markdown(text));
+                block_header(&mut doc, label, color);
+                doc.push_blocks(markdown(text));
             }
             Entry::SendMessage { to, text } => {
                 let label = if to.is_empty() {
                     "SendMessage".to_string()
                 } else {
-                    format!("SendMessage to {to}")
+                    format!("SendMessage to {}", clean(to).replace('\n', " "))
                 };
-                block_header(&mut lines, &label, Color::Yellow);
-                lines.extend(markdown(text));
+                block_header(&mut doc, &label, Color::Yellow);
+                doc.push_blocks(markdown(text));
             }
         }
     }
 
-    if lines.is_empty() {
-        lines.push(Line::from("(empty transcript)").dim());
+    if doc.is_empty() {
+        doc.push_lines(vec![Line::from("(empty transcript)").dim()]);
     }
-    Text::from(lines)
+    doc
 }
 
 /// A blank separator (except at the very top) and a bold coloured label.
-fn block_header(lines: &mut Vec<Line<'static>>, title: &str, color: Color) {
-    if !lines.is_empty() {
+fn block_header(doc: &mut Doc, title: &str, color: Color) {
+    let mut lines = Vec::new();
+    if !doc.is_empty() {
         lines.push(Line::default());
     }
     lines.push(Line::from(format!("{RULE} {title} {RULE}")).style(Style::new().fg(color).bold()));
+    doc.push_lines(lines);
 }
 
-fn markdown(source: &str) -> Vec<Line<'static>> {
-    tui_markdown::from_str(source)
-        .lines
-        .into_iter()
-        .map(|line| Line {
-            style: line.style,
-            alignment: line.alignment,
-            spans: line
-                .spans
-                .into_iter()
-                .map(|span| Span::styled(span.content.into_owned(), span.style))
-                .collect(),
-        })
-        .collect()
+fn markdown(source: &str) -> Vec<Block> {
+    doc::markdown(&clean(source))
 }
 
 #[cfg(test)]
@@ -156,17 +159,8 @@ mod tests {
     use super::*;
     use assert2::check;
 
-    fn plain(text: &Text<'_>) -> String {
-        text.lines
-            .iter()
-            .map(|l| {
-                l.spans
-                    .iter()
-                    .map(|s| s.content.as_ref())
-                    .collect::<String>()
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
+    fn plain(doc: &Doc) -> String {
+        doc.plain(80)
     }
 
     #[test]

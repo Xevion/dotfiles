@@ -1,0 +1,8 @@
+---
+source: src/tui/fixtures.rs
+expression: "screen_text(&transcript_pane(&transcript, width + 2))"
+---
+── prompt ──
+Start.
+  › Bash sleep 1000 && echo this is a very long command line
+    that goes on

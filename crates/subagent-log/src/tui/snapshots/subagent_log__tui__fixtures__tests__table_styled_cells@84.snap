@@ -1,0 +1,18 @@
+---
+source: src/tui/fixtures.rs
+expression: screen
+---
+┌────────────────────────────────┬─────────────────────────────────────────────────┐
+│ Item                           │ Detail                                          │
+├────────────────────────────────┼─────────────────────────────────────────────────┤
+│ bold and italic                │ struck and code and a link                      │
+│                                │ (https://example.com/a/very/long/url/that/is/no │
+│                                │ t/shown/inline) together                        │
+├────────────────────────────────┼─────────────────────────────────────────────────┤
+│ PR #961 (author, base          │ I read the diff. Compute form writes vertices,  │
+│ ~ffe310e, needs rebase) PR     │ indices and per-primitive records to raw UAVs   │
+│ (https://github.com/example/re │ u0-u2, group g at index offset g*max_vertices.  │
+│ po/pull/961)                   │ A generated VS pulls via t0-t2. Draw is         │
+│                                │ DrawIndexedInstanced(3*max_prims*groups) with   │
+│                                │ R32 indices.                                    │
+└────────────────────────────────┴─────────────────────────────────────────────────┘

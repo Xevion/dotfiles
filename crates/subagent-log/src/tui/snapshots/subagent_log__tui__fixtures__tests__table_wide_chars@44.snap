@@ -1,0 +1,20 @@
+---
+source: src/tui/fixtures.rs
+expression: screen
+---
+▎ 日本語のテスト
+▎   説明   これは長い説明文です。表の幅が正
+▎          しく計算されるかを確認します。
+▎   Status ✅
+
+▎ emoji 🚀🔥
+▎   説明   👨‍👩‍👧‍👦 family, 🇯🇵 flag, é combining
+▎   Status ⚠️
+
+▎ narrow
+▎   説明   plain ascii
+▎   Status ❌
+
+▎ café
+▎   説明   naïve résumé
+▎   Status ok

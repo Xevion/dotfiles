@@ -183,7 +183,7 @@ impl App {
         if inner.width == 0 || inner.height == 0 {
             return;
         }
-        let text = match self.preview_kind {
+        let doc = match self.preview_kind {
             PreviewKind::Report => &preview.report,
             PreviewKind::Transcript => &preview.transcript,
         };
@@ -193,13 +193,15 @@ impl App {
             .as_ref()
             .is_none_or(|c| c.revision != self.preview_revision || c.width != inner.width);
         if stale {
+            let lines = doc.layout(inner.width);
             *cache = Some(WrapCache {
                 revision: self.preview_revision,
                 width: inner.width,
-                index: WrapIndex::build(&text.lines, inner.width),
+                index: WrapIndex::build(&lines, inner.width),
+                lines,
             });
         }
-        let Some(WrapCache { index, .. }) = cache.as_ref() else {
+        let Some(WrapCache { index, lines, .. }) = cache.as_ref() else {
             return;
         };
 
@@ -213,7 +215,7 @@ impl App {
         while end < index.line_count() && index.rows_between(first, end) < skip + height {
             end += 1;
         }
-        let window = Text::from(text.lines[first..end].to_vec());
+        let window = Text::from(lines[first..end].to_vec());
         let paragraph = Paragraph::new(window)
             .wrap(Wrap { trim: false })
             .scroll((u16::try_from(skip).unwrap_or(u16::MAX), 0));

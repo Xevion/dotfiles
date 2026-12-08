@@ -1,0 +1,7 @@
+---
+source: src/tui/fixtures.rs
+expression: screen_text(&report)
+---
+── inconclusive: did not close normally ──
+
+(interrupted mid tool call Bash: sleep 1000 && echo this is a very long command line that goes on)

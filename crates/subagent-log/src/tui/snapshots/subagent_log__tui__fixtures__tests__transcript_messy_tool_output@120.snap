@@ -1,0 +1,19 @@
+---
+source: src/tui/fixtures.rs
+expression: "screen_text(&transcript_pane(&transcript, width + 2))"
+---
+── prompt ──
+Run it.
+  › Bash  make    test
+    error:  failed
+    line two    tabbed
+    after
+  › Grep word word word word word word word word word word word word word word word word word word word word word word
+    word word word word word word word word word word…
+    word word word word word word word word word word word word word word word word word word word word word word word w
+    ord word word word word word word word word word word word word word word word word word word word word word word wo
+    rd word word word word word word word word word word word word word word word word word word word word word word wor
+    d word word word word word word word word word word…
+
+── assistant ──
+日本語の結果 🚀

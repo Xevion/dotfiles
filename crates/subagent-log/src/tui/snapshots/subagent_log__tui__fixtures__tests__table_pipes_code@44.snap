@@ -1,0 +1,26 @@
+---
+source: src/tui/fixtures.rs
+expression: screen
+---
+┌─────────────────┬──────┬─────────────────┐
+│ Pattern         │ Hits │ Guard forms     │
+├─────────────────┼──────┼─────────────────┤
+│ sudo apt:*      │ 0    │ The guard SUDO  │
+│ (ask)           │      │ rule already    │
+│                 │      │ blocks every    │
+│                 │      │ sudo without    │
+│                 │      │ -n, and sudo -n │
+│                 │      │ apt fails safe. │
+├─────────────────┼──────┼─────────────────┤
+│ a | b           │ 2    │ A literal pipe  │
+│                 │      │ inside a cell,  │
+│                 │      │ written with a  │
+│                 │      │ backslash.      │
+├─────────────────┼──────┼─────────────────┤
+│ cat x | head -n │ 14   │ Piping into     │
+│ 5               │      │ head to peek at │
+│                 │      │ output.         │
+├─────────────────┼──────┼─────────────────┤
+│ rg -n "foo|bar" │ 3    │ Alternation in  │
+│                 │      │ a regex.        │
+└─────────────────┴──────┴─────────────────┘
