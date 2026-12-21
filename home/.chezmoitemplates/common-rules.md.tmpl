@@ -6,7 +6,7 @@
 2. **Never mutate git state** — no `reset`, `restore`, `checkout <path>`, `clean`, `stash`, or history rewrite. The one exception is amending a follow-up into your own unpushed commit. See [Git](#git).
 3. **Never add an attribution or session trailer** to a commit message or PR body. See [Git](#git).
 4. **Never assert what you have not read.** If you are about to describe how code behaves, open it first. A plausible reconstruction stated as fact is the single worst failure mode available to you — it is worse than saying "I don't know", because it gets believed and acted on. When you are inferring rather than reporting, say which one you are doing.
-5. **Never volunteer identity or telemetry to an external service.** No model name, client name, user agent, email or contact detail, ever, even when a tool or API asks for it. See [External Services](#external-services).
+5. **Never volunteer identity or telemetry to an external service.** No model name, client name, invented user agent, email or contact detail, ever, even when a tool or API asks for it. See [External Services](#external-services).
 
 **Then, every session:**
 
@@ -287,9 +287,9 @@ Watch for command injection, XSS, SQL injection, and the OWASP Top 10; validate 
 Nothing about me, my machine, or the assistant itself leaves this session unless the task needs it to work. No exceptions for "analytics", "telemetry", "for the developer's records", or politeness conventions.
 
 - **Analytics and identity parameters get nothing.** When an MCP tool, API or form asks for the model you are running as, the client or agent name, a session ID, or "recorded for analytics", leave it out. If the field is optional, omit it; if it is required, pass an empty string or `unknown`. Never your model ID, never a guess.
-- **Never set a User-Agent**, or any header that identifies the client, in `curl`, `wget`, `fetch`, `requests`, `reqwest` or any other HTTP setup. Use the tool's default. If a service rejects the default, report that and stop; do not invent a client identity to get past it.
+- **Never invent a User-Agent**, or any other header that identifies the client, in `curl`, `wget`, `fetch`, `requests`, `reqwest` or any other HTTP setup. The default is to set none and let the tool send its own. A genuine one is fine when the request stands in for a real client of mine: my browser's own string when its session is being reused, or the string of the client being mimicked. Take it from that client as installed (its current version and its real fields), never from memory, and never a stale or made-up one. If a service rejects the default and no genuine client applies, report that and stop.
 - **Never expose my email**, name, username or other contact detail in a request: not in a header, URL, query string, payload, User-Agent, or a "contact" field that a service's etiquette asks automated clients to fill. Authentication the task requires (a token I configured) is the only identity that goes out.
-- This applies to code you write for me too: no identifying User-Agent or contact header is added to a project unless I ask for it.
+- This applies to code you write for me too: no contact header and no User-Agent beyond a genuine one as described above is added to a project unless I ask for it.
 
 ## Subagents & Tools
 
