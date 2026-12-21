@@ -1,25 +1,6 @@
-import {
-  ACTIVE_HOURS_PER_DAY,
-  activeHoursInPartialCycle,
-  elapsedActiveHoursBetween,
-  getCycleStart,
-  offsetInCycle,
-  SLEEP_HOURS_PER_DAY,
-} from './cycle.ts';
-
-const HOUR_MS = 3_600_000;
-
-/** The moment `hours` of waking time after `from`; sleep is skipped. */
-export function addActiveHours(from: Date, hours: number): Date {
-  if (hours <= 0) return new Date(from);
-  let cycle = getCycleStart(from);
-  let left = hours + activeHoursInPartialCycle(offsetInCycle(from));
-  while (left > ACTIVE_HOURS_PER_DAY) {
-    left -= ACTIVE_HOURS_PER_DAY;
-    cycle = new Date(cycle.getFullYear(), cycle.getMonth(), cycle.getDate() + 1, cycle.getHours());
-  }
-  return new Date(cycle.getTime() + (SLEEP_HOURS_PER_DAY + left) * HOUR_MS);
-}
+import { elapsedActiveHoursBetween, getCycleStart } from './cycle.ts';
+import { FABLE_SHARE_OF_WEEKLY } from './plan.ts';
+import { addLimitHours, limitHoursBetween } from './promo.ts';
 
 export interface Baseline {
   ts: number;
@@ -75,12 +56,13 @@ export interface Forecast {
   landing: number;
 }
 
-export function forecast(current: number, ratePerActiveHour: number, now: Date, reset: Date): Forecast {
-  const hoursLeft = Math.max(0, elapsedActiveHoursBetween(now, reset));
-  const landing = Math.min(100, current + ratePerActiveHour * hoursLeft);
-  if (ratePerActiveHour <= 0 || current >= 100) return { exhaustAt: current >= 100 ? new Date(now) : null, landing };
-  const hoursToLimit = (100 - current) / ratePerActiveHour;
-  return { exhaustAt: hoursToLimit < hoursLeft ? addActiveHours(now, hoursToLimit) : null, landing };
+/** Where the week goes at `rate` points per limit hour, the hours that count half while a promotion runs. */
+export function forecast(current: number, rate: number, now: Date, reset: Date): Forecast {
+  const landing = Math.min(100, current + rate * limitHoursBetween(now.getTime(), reset.getTime()));
+  if (current >= 100) return { exhaustAt: new Date(now), landing };
+  if (rate <= 0 || landing < 100) return { exhaustAt: null, landing };
+  const at = addLimitHours(now.getTime(), (100 - current) / rate, reset.getTime());
+  return { exhaustAt: at !== null && at < reset.getTime() ? new Date(at) : null, landing };
 }
 
 const FETCH_MIN_AGE_MS = 3 * 60_000;
@@ -106,7 +88,6 @@ export function shouldFetch({ ageMs, shown, estimate, spentSince }: FetchInput):
   return ageMs >= FETCH_MAX_AGE_MS;
 }
 
-const FABLE_SHARE_OF_WEEKLY = 0.5;
 const RESET_WORTH_NAMING = 25;
 const RESET_WORTH_NAMING_ABUNDANT = 10;
 // Below this the Fable limit has barely been touched and a reset is not on the table.

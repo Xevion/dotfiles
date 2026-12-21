@@ -16,11 +16,12 @@ Go rewrite of the kitty path pickers in `src/screen-pick`.
 
 ## claude-usage
 
-- [ ] Check the chart image inside the real kitty overlay (placement under the panel text, removal on close); the escapes are tested but no terminal has drawn them yet
+- [ ] Check the chart image inside the real kitty overlay (placement under the panel text, removal on close); the escapes, which now carry deflated pixels instead of a PNG, are tested but no terminal has drawn them yet
 - [ ] The image tier is chosen from the environment alone; ask the terminal (`a=q` query) before trusting Ghostty, WezTerm or a kitty reached over SSH, and read the cell size instead of assuming 1:2 cells
 - [ ] Chart extras not built: a Fable line, sleep-hour bands, per-day bars, a strip of past weeks
 - [ ] The rates are fitted to a few weeks of readings and assume Fable moves its own limit twice as fast as its price; refit once more Fable-heavy weeks are logged, and split the fit by date if the points-per-dollar ratio shifts (`history --by week --all` shows earlier weeks well past 100 at today's rates)
-- [ ] Reset advice and the correction line have only been checked against tests, not a week that needed them
+- [ ] Reset plans, their reminders and the correction line have only been checked against tests and a copy of the log, not a week that needed them
+- [ ] Promotion periods are hard-coded in `promo.ts`; check the 0.5x factor against readings from after 2026-12-21 1 PM CST
 - [ ] `events.db` repeats session id and project path on every row (136 MB after the full backfill); intern them if it grows faster than is comfortable (transcripts can be re-ingested into a new schema)
 - [ ] Usage before 2026-08-06 exists only as daily totals in `~/.claude/stats-cache.json`; import them if the history report should reach further back
 

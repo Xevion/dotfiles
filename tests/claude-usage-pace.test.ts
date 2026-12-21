@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  addActiveHours,
   correction,
   dailyEnvelope,
   expectedPercent,
@@ -14,18 +13,6 @@ const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, ho
 // Monday 10 AM to Monday 10 AM.
 const START = at(21, 10);
 const RESET = at(28, 10);
-
-describe('addActiveHours', () => {
-  test.each([
-    [at(21, 23), 5, at(22, 11)],
-    [at(21, 3), 1, at(21, 10)],
-    [at(21, 10), 17, at(22, 10)],
-    [at(21, 10), 0, at(21, 10)],
-    [at(21, 12), 40, at(23, 18)],
-  ])('%s + %d active hours', (from, hours, want) => {
-    expect(addActiveHours(from, hours).getTime()).toBe(want.getTime());
-  });
-});
 
 describe('expectedPercent', () => {
   test('rises with active hours across the week', () => {
@@ -64,16 +51,23 @@ test('tolerance narrows from ten points to three across the week', () => {
 });
 
 describe('forecast', () => {
+  // The same week two weeks earlier, clear of the promotion.
   test('names the moment the limit runs out when that is before the reset', () => {
-    const f = forecast(50, 2, at(24, 10), RESET);
-    expect(f.exhaustAt?.getTime()).toBe(at(25, 18).getTime());
+    const f = forecast(50, 2, at(10, 10), at(14, 10));
+    expect(f.exhaustAt?.getTime()).toBe(at(11, 18).getTime());
   });
 
   test('otherwise says where the week lands', () => {
-    const f = forecast(50, 0.5, at(24, 10), RESET);
+    const f = forecast(50, 0.5, at(10, 10), at(14, 10));
     expect(f.exhaustAt).toBeNull();
     expect(f.landing).toBeCloseTo(84, 6);
   });
+});
+
+test('a forecast inside the promotion counts usage at half', () => {
+  const f = forecast(50, 1, at(24, 10), RESET);
+  expect(f.exhaustAt).toBeNull();
+  expect(f.landing).toBeCloseTo(84, 6);
 });
 
 describe('shouldFetch', () => {

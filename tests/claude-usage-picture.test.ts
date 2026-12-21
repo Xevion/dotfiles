@@ -6,7 +6,7 @@ import { currentReset, loadPicture, observationsFrom } from '../src/claude-usage
 import { openStore, type Store } from '../src/claude-usage/store.ts';
 
 const WEEK = 7 * 86_400_000;
-const RESET = Date.parse('2026-12-28T16:00:00Z');
+const RESET = Date.parse('2026-12-14T16:00:00Z');
 const START = RESET - WEEK;
 const HOUR = 3_600_000;
 
@@ -26,7 +26,7 @@ afterEach(() => {
 const oauth = (weekly: number, fable: number) =>
   JSON.stringify({
     limits: [
-      { kind: 'weekly_all', percent: weekly, resets_at: '2026-12-28T16:00:00+00:00' },
+      { kind: 'weekly_all', percent: weekly, resets_at: '2026-12-14T16:00:00+00:00' },
       { kind: 'weekly_scoped', percent: fable, scope_key: 'fable' },
     ],
   });
@@ -95,6 +95,32 @@ describe('loadPicture', () => {
     expect(p.baseline.fable).toEqual({ ts: START + 71 * HOUR, percent: 0 });
     expect(p.dayStart.ts).toBe(START + 71 * HOUR);
     expect(p.dayStart.estimate.weekly).toBeCloseTo(9.5, 6);
+  });
+
+  test('while usage counts half, spend moves the estimate half as far', () => {
+    const start = Date.parse('2026-12-21T16:00:00Z');
+    const body = (n: number) => oauth(n, 0).replaceAll('2026-12-14T16', '2026-12-28T16');
+    store.recordSnapshot('oauth', body(4), start + HOUR);
+    store.recordSnapshot('oauth', body(5), start + 2 * HOUR);
+    store.ingestLines([message('early', start + HOUR + 1, 'claude-opus-5-6', 5_000_000), message('late', start + 12 * HOUR, 'claude-opus-5-6', 1_000_000)]);
+    // 20 dollars at 0.04 points each would be 0.8 at the usual rate, on top of 5 less the ceiling.
+    const before = loadPicture(store, start + 11 * HOUR, rates)!.estimate.weekly;
+    expect(loadPicture(store, start + 13 * HOUR, rates)!.estimate.weekly - before).toBeCloseTo(0.4, 6);
+  });
+
+  test('early in the week demand comes from the weeks before, later from this one', () => {
+    store.recordSnapshot('oauth', oauth(1, 0), START + HOUR);
+    store.ingestLines([1, 2, 3, 4].map(w => message(`w${w}`, START - w * WEEK + 5 * HOUR, 'claude-fable-5-2', 25_000_000)));
+    const early = loadPicture(store, START + HOUR)!;
+    // 1000 dollars of Fable a week at 0.08 points each.
+    expect(early.typical).toEqual({ weekly: 80, fable: 160 });
+    expect(early.demand).toEqual({ perHour: 80 / 119, fableShare: 1, basis: 'typical' });
+
+    store.recordSnapshot('oauth', oauth(34, 34), START + 48 * HOUR);
+    const later = loadPicture(store, START + 48 * HOUR, rates)!.demand!;
+    expect(later.basis).toBe('week');
+    expect(later.perHour).toBeCloseTo(33.5 / 34, 6);
+    expect(later.fableShare).toBeCloseTo(0.5, 6);
   });
 
   test('nothing to go on without a reading that names the reset', () => {

@@ -6,8 +6,9 @@ import { DEFAULT_RATES } from '../estimate.ts';
 import { shouldFetch } from '../pace.ts';
 import { loadPicture, storedRates } from '../picture.ts';
 import { refreshLimits } from '../refresh.ts';
+import { notify, pendingReminder } from '../remind.ts';
 import { importLocalReadings } from '../sources.ts';
-import { defaultStorePath, openStore } from '../store.ts';
+import { defaultStorePath, openStore, type Store } from '../store.ts';
 
 // A hook fires on every turn of every session, so its request is cut off well inside
 // the hook timeout.
@@ -24,11 +25,35 @@ export function transcriptsOf(sessionTranscript: string): string[] {
   return paths;
 }
 
+async function readLimits(store: Store): Promise<void> {
+  const token = await readToken();
+  await refreshLimits(store, () => fetchOAuthUsage(token.token, token.source, HOOK_FETCH_TIMEOUT_MS));
+}
+
+/** Sends a due reminder, after asking for the limits so a reset already spent is not named. */
+async function remind(store: Store, asked: boolean): Promise<void> {
+  const pending = () => {
+    const now = Date.now();
+    return pendingReminder(store, loadPicture(store, now, storedRates(store) ?? DEFAULT_RATES), now);
+  };
+  let reminder = pending();
+  if (reminder && !asked) {
+    // Without an answer the stored state has to do: a needless reminder beats a lost reset.
+    await readLimits(store).catch(() => {});
+    reminder = pending();
+  }
+  if (!reminder) return;
+  // Marked first, so sessions ending together do not all send it.
+  store.setMark(reminder.mark, Date.now());
+  if (!(await notify(reminder))) store.clearMark(reminder.mark);
+}
+
 /**
  * Claude Code hook entry: log the tokens the session spent since the last call, and
  * read the limits only when the log predicts the shown percent has moved and no other
- * program has read them lately. Never prints and never fails, because a hook that does
- * either disturbs the session it is observing.
+ * program has read them lately. A saved plan that has come due is sent to the desktop.
+ * Never prints and never fails, because a hook that does either disturbs the session it
+ * is observing.
  */
 export async function runHook(): Promise<void> {
   try {
@@ -50,10 +75,8 @@ export async function runHook(): Promise<void> {
         spentSince: picture?.spentSinceShown ?? 0,
       });
       // Only the token endpoint is read here: the browser session is used on demand.
-      if (due) {
-        const token = await readToken();
-        await refreshLimits(store, () => fetchOAuthUsage(token.token, token.source, HOOK_FETCH_TIMEOUT_MS));
-      }
+      if (due) await readLimits(store).catch(() => {});
+      await remind(store, due);
     } finally {
       store.close();
     }

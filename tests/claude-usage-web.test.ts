@@ -6,11 +6,13 @@ import { join } from "path";
 import {
   firefoxProfileDirs,
   firefoxUserAgent,
-  extraRows,
+  creditRows,
+  heldResets,
   parseCredits,
   parseResetGrants,
   readFirefoxCookies,
   relativeProse,
+  resetRows,
 } from "../src/claude-usage/web.ts";
 
 let dir: string;
@@ -117,20 +119,35 @@ describe("parseCredits", () => {
   });
 });
 
-describe("parseResetGrants", () => {
-  test("sums what is left and reports the soonest expiry among live grants", () => {
-    expect(parseResetGrants(WEB_RESPONSE)).toEqual({
-      left: 2,
-      total: 3,
-      usableNow: true,
-      fableOnly: true,
-      nextExpiry: Date.parse("2027-02-01T07:59:00+00:00"),
-    });
+// As returned on 2026-12-21, trimmed to the fields that are read.
+const HOLIDAY = {
+  cedar_ember: {
+    grants: [
+      { id: "full-reset-2612", type: "weekly", resets_left: 1, starts_at: "2026-12-21T19:00:00+00:00", ends_at: "2026-12-25T07:59:00+00:00", clears: ["seven_day", "seven_day_overage_included", "seven_day_oauth_apps", "seven_day_cowork"] },
+      { id: "launch-2610-fable", type: "full", resets_left: 1, ends_at: "2027-03-09T07:59:00+00:00", clears: ["seven_day_overage_included"] },
+      { id: "launch-2610-fable-6mo", type: "full", resets_left: 1, ends_at: "2027-03-09T07:59:00+00:00", clears: ["seven_day_overage_included"] },
+    ],
+  },
+};
+const HOLIDAY_NOW = Date.parse("2026-12-21T20:22:00Z");
+
+describe("reset grants", () => {
+  test("what a grant clears decides its kind, whatever its type says", () => {
+    expect(parseResetGrants(HOLIDAY)!.map(g => g.kind)).toEqual(["full", "fable", "fable"]);
+    expect(parseResetGrants({ cedar_ember: { grants: [{ id: "session", clears: ["five_hour"] }, { id: "old-fable" }] } })!.map(g => g.kind)).toEqual(["other", "fable"]);
   });
 
-  test("a grant for anything but Fable makes the set a general one", () => {
-    const grants = [{ id: "duet-preview", resets_total: 1, resets_left: 1, ends_at: null, usable_now: true }];
-    expect(parseResetGrants({ cedar_ember: { grants } })?.fableOnly).toBe(false);
+  test("holdings are counted per kind, with the soonest expiry", () => {
+    const grants = parseResetGrants(WEB_RESPONSE)!;
+    expect(heldResets(grants, "fable", HOLIDAY_NOW)).toEqual({ left: 2, expiresAt: Date.parse("2027-02-01T07:59:00Z"), id: "launch-2610-fable-12mo" });
+    expect(heldResets(grants, "full", HOLIDAY_NOW)).toBeNull();
+  });
+
+  test("a grant counts only between its start and its expiry", () => {
+    const grants = parseResetGrants(HOLIDAY)!;
+    expect(heldResets(grants, "full", HOLIDAY_NOW)?.id).toBe("full-reset-2612");
+    expect(heldResets(grants, "full", Date.parse("2026-12-21T18:59:00Z"))).toBeNull();
+    expect(heldResets(grants, "full", Date.parse("2026-12-25T07:59:00Z"))).toBeNull();
   });
 
   test("is null when the response carries no grant list", () => {
@@ -160,7 +177,7 @@ describe("relativeProse", () => {
   });
 });
 
-describe("extraRows", () => {
+describe("rows", () => {
   const now = new Date(2026, 11, 21, 10, 30);
   const credit = {
     key: "maple_sundial",
@@ -170,30 +187,30 @@ describe("extraRows", () => {
     resetsAt: new Date(2026, 11, 28, 10).getTime(),
     endsAt: new Date(2027, 0, 9, 1, 59).getTime(),
   };
-  const grants = { left: 2, total: 3, usableNow: true, fableOnly: true, nextExpiry: new Date(2027, 2, 9, 1, 59).getTime() };
+  const grant = { id: "f", kind: "fable" as const, left: 2, startsAt: null, expiresAt: new Date(2027, 2, 9, 1, 59).getTime() };
 
   test("a credit shows this week's spend and when the promotion ends", () => {
-    expect(extraRows([credit], null, now)).toEqual([
-      { label: "Duet credit", value: "$37.50 of $500 this week", percent: 7.5, context: "ends Jan 8, in 2 weeks" },
+    expect(creditRows([credit], now)).toEqual([
+      { label: "Duet credit", value: "$37.50 of $500 this week", percent: 7.5, note: "", until: "ends Jan 8, in 2 weeks" },
     ]);
   });
 
   test("whole dollar amounts drop the cents", () => {
-    expect(extraRows([{ ...credit, usedDollars: 0, endsAt: null }], null, now)[0]).toMatchObject({
-      value: "$0 of $500 this week",
-      context: "",
-    });
+    expect(creditRows([{ ...credit, usedDollars: 0, endsAt: null }], now)[0]).toMatchObject({ value: "$0 of $500 this week", until: "" });
   });
 
-  test("resets show what is left and the soonest expiry", () => {
-    expect(extraRows([], grants, now)).toEqual([
-      { label: "Fable resets", value: "2 left", percent: null, context: "expire Mar 8, in 11 weeks" },
-    ]);
+  test("each kind of reset gets its own row, and a near expiry its hour", () => {
+    const full = { id: "x", kind: "full" as const, left: 1, startsAt: null, expiresAt: new Date(2026, 11, 25, 1, 59).getTime() };
+    const rows = resetRows([grant, full], now, { full: "clears everything" });
+    expect(rows.map(r => [r.label, r.value])).toEqual([["Full reset", "1 left"], ["Fable resets", "2 left"]]);
+    expect(rows[0].note).toBe("clears everything");
+    expect(rows[0].until).toMatch(/^expires Fri,? 1:59\sAM, in 3d 15h$/);
+    expect(rows[1].until).toBe("expire Mar 8, in 11 weeks");
   });
 
-  test("a spent inventory says so, and a general grant set is not called Fable", () => {
-    expect(extraRows([], { ...grants, left: 0, fableOnly: false, nextExpiry: null }, now)).toEqual([
-      { label: "Limit resets", value: "none left", percent: null, context: "" },
+  test("a spent grant says so", () => {
+    expect(resetRows([{ ...grant, left: 0 }], now, { fable: "unused" })).toEqual([
+      { label: "Fable resets", value: "none left", percent: null, note: "", until: "" },
     ]);
   });
 });

@@ -1,5 +1,6 @@
 /** Pixel images through the kitty graphics protocol, and the choice of how to draw. */
 
+import { deflateSync } from 'zlib';
 import type { CellStyle } from './chart.ts';
 
 export type Tier = 'pixels' | CellStyle;
@@ -7,14 +8,32 @@ export const TIERS: Tier[] = ['pixels', 'octant', 'braille', 'block'];
 
 const CHUNK = 4096;
 
+/** Pixels as four straight-alpha bytes each. */
+export interface Bitmap {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+
+/** Undoes the multiplication by alpha that a renderer leaves in its pixels, in place. */
+export function straightAlpha(rgba: Uint8Array): Uint8Array {
+  for (let i = 3; i < rgba.length; i += 4) {
+    const a = rgba[i];
+    if (a === 0 || a === 255) continue;
+    for (let c = i - 3; c < i; c++) rgba[c] = Math.min(255, Math.round((rgba[c] * 255) / a));
+  }
+  return rgba;
+}
+
 /**
- * Escapes that show a PNG at the cursor, scaled to a box of cells and drawn under the
+ * Escapes that show a bitmap at the cursor, scaled to a box of cells and drawn under the
  * text. The cursor stays put and the terminal sends no reply. Reusing an id replaces
- * the image it named.
+ * the image it named. The pixels go deflated rather than as a PNG, which takes many
+ * times longer to encode than the chart takes to draw.
  */
-export function imageEscape(png: Uint8Array, box: { id: number; cols: number; rows: number }): string {
-  const data = Buffer.from(png).toString('base64');
-  const keys = `a=T,f=100,i=${box.id},c=${box.cols},r=${box.rows},z=-1,C=1,q=2`;
+export function imageEscape(image: Bitmap, box: { id: number; cols: number; rows: number }): string {
+  const data = deflateSync(image.rgba, { level: 1 }).toString('base64');
+  const keys = `a=T,f=32,s=${image.width},v=${image.height},o=z,i=${box.id},c=${box.cols},r=${box.rows},z=-1,C=1,q=2`;
   let out = '';
   for (let at = 0; at < data.length || at === 0; at += CHUNK) {
     const more = at + CHUNK < data.length ? 1 : 0;

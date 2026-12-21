@@ -50,7 +50,7 @@ export function usageTableLines(rows: TableRow[], { extras = [], notes = [], sta
   for (const e of extras) {
     const label = chalk.hex(LABEL_HEX)(e.label.padEnd(labelW));
     const value = chalk.hex(e.percent === null ? LABEL_HEX : getColorForPercentage(e.percent))(e.value.padEnd(valueW));
-    lines.push(`  ${label}  ${value}  ${PALETTE.detail(e.context)}`.trimEnd());
+    lines.push(`  ${label}  ${value}  ${PALETTE.detail([e.note, e.until].filter(Boolean).join('; '))}`.trimEnd());
   }
   for (const note of notes) lines.push(`  ${chalk.hex(note.tone === 'warn' ? WARN_HEX : DETAIL_HEX)(note.text)}`);
   return lines;

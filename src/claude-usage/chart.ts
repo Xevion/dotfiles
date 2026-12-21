@@ -20,6 +20,8 @@ export interface Trace {
   baseline: Baseline | null;
   /** Where the week ends at the pace so far, once there is enough of it to judge. */
   forecast: { landing: number; exhaustAt: number | null } | null;
+  /** The rest of the week under a chosen plan, drawn in place of the forecast. */
+  plan?: { label: string; path: { t: number; percent: number }[] };
 }
 
 export type CellStyle = 'octant' | 'braille' | 'block';
@@ -41,9 +43,14 @@ export function paceAt(trace: Trace, t: number): number {
   return clamp(expectedPercent(new Date(trace.weekStart), new Date(trace.resetAt), new Date(t), trace.baseline));
 }
 
-/** The straight run from now to where the forecast ends; null before `now` or without one. */
+/** The chosen plan, or the straight run from now to where the forecast ends; null before `now` or without either. */
 export function forecastAt(trace: Trace, t: number): number | null {
-  if (!trace.forecast || t < trace.now) return null;
+  if (t < trace.now) return null;
+  if (trace.plan) {
+    const at = trace.plan.path.findLast(p => p.t <= t) ?? trace.plan.path[0];
+    return at ? clamp(at.percent) : null;
+  }
+  if (!trace.forecast) return null;
   const current = usedAt(trace, trace.now) ?? 0;
   const end = trace.forecast.exhaustAt ?? trace.resetAt;
   if (t > end) return trace.forecast.exhaustAt === null ? null : 100;
@@ -197,7 +204,10 @@ export function framed(trace: Trace, plot: string[], cols: number): string[] {
     chalk.hex(USED_HEX)(`used ~${current.toFixed(1)}%`),
     chalk.hex(PACE_HEX)(`pace ${paceAt(trace, trace.now).toFixed(1)}%`),
   ];
-  if (trace.forecast) {
+  if (trace.plan) {
+    const end = trace.plan.path.at(-1)?.percent ?? current;
+    legend.push(chalk.hex(FORECAST_HEX)(`${trace.plan.label}: ends the week at ${end.toFixed(0)}%`));
+  } else if (trace.forecast) {
     const out = trace.forecast.exhaustAt;
     const when = out === null ? `ends the week at ${trace.forecast.landing.toFixed(0)}%` : `out ${new Date(out).toLocaleDateString('en-US', { weekday: 'short' })} ${new Date(out).toLocaleTimeString('en-US', { hour: 'numeric' })}`;
     legend.push(chalk.hex(FORECAST_HEX)(`at this rate ${when}`));

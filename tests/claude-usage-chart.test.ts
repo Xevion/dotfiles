@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { stripVTControlCharacters } from 'util';
+import { inflateSync } from 'zlib';
 import { forecastAt, framed, plotCells, plotSvg, usedAt, type Trace } from '../src/claude-usage/chart.ts';
-import { detectTier, imageEscape } from '../src/claude-usage/graphics.ts';
+import { detectTier, imageEscape, straightAlpha } from '../src/claude-usage/graphics.ts';
 import { octant } from '../src/claude-usage/octants.ts';
 import { screenRows } from '../src/claude-usage/panel.ts';
 
@@ -79,19 +80,19 @@ test('the svg has the size asked for and one line each for usage, pace and forec
 });
 
 describe('imageEscape', () => {
-  test('a large image is sent in chunks that join back into the original', () => {
-    const png = new Uint8Array(10_000).map((_, i) => i % 251);
-    const parts = imageEscape(png, { id: 9, cols: 40, rows: 6 }).split('\x1B\\').filter(Boolean);
+  test('a large image is sent in chunks that join back into its pixels', () => {
+    // Noise, so that it stays large once deflated.
+    const rgba = new Uint8Array(40 * 50 * 4).map((_, i) => (i * 7919) % 251);
+    const parts = imageEscape({ width: 40, height: 50, rgba }, { id: 9, cols: 40, rows: 6 }).split('\x1B\\').filter(Boolean);
     const fields = parts.map(p => p.slice(3).split(';'));
-    expect(fields[0][0]).toBe('a=T,f=100,i=9,c=40,r=6,z=-1,C=1,q=2,m=1');
-    expect(fields.slice(1, -1).every(f => f[0] === 'm=1')).toBe(true);
-    expect(fields.at(-1)?.[0]).toBe('m=0');
+    expect(fields[0][0]).toStartWith('a=T,f=32,s=40,v=50,o=z,i=9,c=40,r=6,z=-1,C=1,q=2,m=');
+    expect(fields.at(-1)?.[0]).toEndWith('m=0');
     expect(fields.every(f => f[1].length <= 4096)).toBe(true);
-    expect(new Uint8Array(Buffer.from(fields.map(f => f[1]).join(''), 'base64'))).toEqual(png);
+    expect(new Uint8Array(inflateSync(Buffer.from(fields.map(f => f[1]).join(''), 'base64')))).toEqual(rgba);
   });
 
-  test('a small image is one final chunk', () => {
-    expect(imageEscape(new Uint8Array([1, 2, 3]), { id: 1, cols: 2, rows: 1 })).toBe('\x1B_Ga=T,f=100,i=1,c=2,r=1,z=-1,C=1,q=2,m=0;AQID\x1B\\');
+  test('half-clear pixels get back the color they were multiplied out of', () => {
+    expect([...straightAlpha(new Uint8Array([128, 64, 0, 128, 9, 9, 9, 255, 0, 0, 0, 0]))]).toEqual([255, 128, 0, 128, 9, 9, 9, 255, 0, 0, 0, 0]);
   });
 });
 

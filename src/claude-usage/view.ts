@@ -3,10 +3,11 @@ import { elapsedActiveHoursBetween } from './cycle.ts';
 import { options } from './options.ts';
 import { correction, forecast, resetNote, tolerance } from './pace.ts';
 import type { Picture } from './picture.ts';
+import { limitHoursBetween, usageWeight } from './promo.ts';
 import { buildPaceRow, buildWindowRow, calculate5HourPace, calculate7DayPace, pictureFor, type TableRow } from './rows.ts';
 import { usageTableLines, type TableNote } from './table.ts';
 import { DETAIL_HEX, ERROR_HEX, PALETTE } from './theme.ts';
-import { extraRows, parseCredits, parseResetGrants, type ExtraRow, type WebUsageResponse } from './web.ts';
+import { creditRows, heldResets, parseCredits, parseResetGrants, resetRows, type ExtraRow, type WebUsageResponse } from './web.ts';
 import { buildDisplayWindows, type DisplayWindow } from './windows.ts';
 
 /**
@@ -45,16 +46,21 @@ export function weeklyNotes(windows: DisplayWindow[], picture: Picture | null): 
   const sinceStart = elapsedActiveHoursBetween(p.baseline.weekly ? new Date(p.baseline.weekly.ts) : start, now);
   if (sinceStart < FORECAST_MIN_HOURS) return [];
 
-  const f = forecast(percent, pace.avgRate, now, reset);
+  // The average so far may mix rates, so it is taken per limit hour and scaled to now.
+  const since = p.baseline.weekly?.ts ?? p.weekStart;
+  const limitHours = limitHoursBetween(since, now.getTime());
+  const rate = limitHours > 0 ? (percent - (p.baseline.weekly?.percent ?? 0)) / limitHours : 0;
+  const f = forecast(percent, rate, now, reset);
+  const rateNow = rate * usageWeight(now.getTime());
   const exhaustLabel = f.exhaustAt ? hourLabel(f.exhaustAt) : null;
   const line = correction({
     delta: pace.diff,
     tolerance: tolerance(elapsedActiveHoursBetween(start, now) / elapsedActiveHoursBetween(start, reset)),
     budgetRate: pace.budgetRate,
-    avgRate: pace.avgRate,
+    avgRate: rateNow,
     exhaustLabel,
     opusShare: p.opusShare,
-    slackHours: pace.avgRate > 0 ? -pace.diff / pace.avgRate : 0,
+    slackHours: rateNow > 0 ? -pace.diff / rateNow : 0,
   });
   if (line) return [{ text: line, tone: 'warn' }];
   return [{ text: exhaustLabel ? `at this pace: out ${exhaustLabel}` : `at this pace: ends the week at ${f.landing.toFixed(0)}%`, tone: 'dim' }];
@@ -144,19 +150,23 @@ export function webRows(
   }
   const now = new Date();
   const stale = (rows: ExtraRow[]) => {
-    if (staleMs !== null) for (const row of rows) row.context = `${row.context} (as of ${ago(staleMs)})`.trimStart();
+    if (staleMs !== null) for (const row of rows) row.until = `${row.until} (as of ${ago(staleMs)})`.trimStart();
     return rows;
   };
 
-  const credits = web ? stale(extraRows(parseCredits(web), null, now)) : [];
+  const credits = web ? stale(creditRows(parseCredits(web), now)) : [];
   const fresh = limits ? parseResetGrants(limits as WebUsageResponse) : null;
-  const grants = fresh ?? (web ? parseResetGrants(web) : null);
-  const resets = extraRows([], grants, now);
+  const grants = fresh ?? (web ? parseResetGrants(web) : null) ?? [];
 
-  if (grants?.fableOnly && picture && resets.length > 0) {
-    const weeksLeft = grants.nextExpiry === null ? Infinity : Math.ceil((grants.nextExpiry - now.getTime()) / WEEK_MS);
-    const note = resetNote({ weekly: picture.estimate.weekly, fable: picture.estimate.fable, resetsLeft: grants.left, weeksLeft });
-    if (note) resets[0].context = resets[0].context ? `${note}; ${resets[0].context}` : note;
+  const full = heldResets(grants, 'full', now.getTime());
+  const fable = heldResets(grants, 'fable', now.getTime());
+  const notes: { full?: string; fable?: string | null } = {};
+  if (full && picture) notes.full = `weekly and Fable, ${Math.round(picture.estimate.weekly)} pts back now`;
+  if (fable && full) notes.fable = 'Fable only, keep for later';
+  else if (fable && picture) {
+    const weeksLeft = fable.expiresAt === null ? Infinity : Math.ceil((fable.expiresAt - now.getTime()) / WEEK_MS);
+    notes.fable = resetNote({ weekly: picture.estimate.weekly, fable: picture.estimate.fable, resetsLeft: fable.left, weeksLeft });
   }
+  const resets = resetRows(grants, now, notes);
   return [...credits, ...(fresh ? resets : stale(resets))];
 }

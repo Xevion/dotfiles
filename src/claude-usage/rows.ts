@@ -193,6 +193,31 @@ export function pictureFor(w: DisplayWindow, picture: Picture | null): Picture |
   return Math.abs(picture.resetAt / 1000 - w.resetTimestamp) < 60 ? picture : null;
 }
 
+/** A limit as the overlay draws it. */
+export interface WindowState {
+  name: string;
+  percent: number;
+  /** Where an even pace would stand; null for a limit of unknown length. */
+  pace: number | null;
+  /** "Mon 10:00 AM, in 6d 19h", or empty when unknown. */
+  reset: string;
+  today: string;
+}
+
+export function windowState(w: DisplayWindow, picture: Picture | null): WindowState {
+  const row = buildWindowRow(w, picture);
+  const percent = Number.parseFloat(row.currentStr.replace('~', ''));
+  const p = pictureFor(w, picture);
+  const { relative, context } = w.resetTimestamp === null ? { relative: '', context: '' } : formatResetTimeParts(w.resetTimestamp);
+  return {
+    name: w.scope === 'weekly' ? 'Weekly' : w.scope === 'fable' ? 'Fable' : w.label.replace(/ \(.*\)$/, ''),
+    percent: p && w.scope ? p.estimate[w.scope] : percent,
+    pace: row.hasEquation ? Number.parseFloat(row.expectedStr) : null,
+    reset: context ? `${context.replace(/^next /, '')}, in ${relative}` : relative,
+    today: row.todayStr,
+  };
+}
+
 /** Same as buildPaceRow, but for a DisplayWindow that may lack a known period or reset time. */
 export function buildWindowRow(w: DisplayWindow, picture: Picture | null = null): TableRow {
   if (w.kind === '5h' && w.resetTimestamp !== null) {

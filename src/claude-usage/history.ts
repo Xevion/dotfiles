@@ -1,5 +1,6 @@
 import { getCycleStart } from './cycle.ts';
 import { isFable, priceUsd, type Rates } from './estimate.ts';
+import { usageWeight } from './promo.ts';
 import type { UsageRow } from './store.ts';
 
 export type HistoryBy = 'day' | 'week' | 'model' | 'project';
@@ -50,7 +51,7 @@ export function summarize(rows: UsageRow[], by: HistoryBy, rates: Rates, home = 
     g.messages++;
     g.usd += usd;
     g.byFamily[familyOf(row.model)] += usd;
-    g.points += usd * (isFable(row.model) ? rates.fable : rates.nonFable);
+    g.points += usd * usageWeight(row.ts) * (isFable(row.model) ? rates.fable : rates.nonFable);
   }
   const out = [...groups.values()];
   return by === 'day' || by === 'week' ? out.sort((a, b) => a.key.localeCompare(b.key)) : out.sort((a, b) => b.usd - a.usd);

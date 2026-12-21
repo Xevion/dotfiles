@@ -23,14 +23,16 @@ export interface Credit {
   endsAt: number | null;
 }
 
-export interface ResetGrants {
+/** `full` clears the whole weekly limit, Fable included; `fable` only gives back Fable's part of it. */
+export type GrantKind = 'full' | 'fable' | 'other';
+
+export interface Grant {
+  id: string;
+  kind: GrantKind;
   left: number;
-  total: number;
-  usableNow: boolean;
-  /** Every grant that still has a reset left is a Fable one */
-  fableOnly: boolean;
-  /** Unix ms; soonest expiry among grants that still have a reset left */
-  nextExpiry: number | null;
+  /** Unix ms */
+  startsAt: number | null;
+  expiresAt: number | null;
 }
 
 const CREDIT_LABELS: Record<string, string> = {
@@ -79,24 +81,42 @@ export function parseCredits(raw: WebUsageResponse): Credit[] {
   return credits;
 }
 
-export function parseResetGrants(raw: WebUsageResponse): ResetGrants | null {
+function grantKind(id: string, clears: unknown): GrantKind {
+  if (Array.isArray(clears)) {
+    if (clears.includes('seven_day')) return 'full';
+    if (clears.includes('seven_day_overage_included')) return 'fable';
+    return 'other';
+  }
+  return id.includes('fable') ? 'fable' : 'other';
+}
+
+/** Every reset grant in the response, spent ones included; null when it carries no list. */
+export function parseResetGrants(raw: WebUsageResponse): Grant[] | null {
   const grants = obj(raw.cedar_ember)?.grants;
   if (!Array.isArray(grants)) return null;
-
-  const result: ResetGrants = { left: 0, total: 0, usableNow: false, fableOnly: true, nextExpiry: null };
-  for (const entry of grants) {
+  return grants.flatMap(entry => {
     const g = obj(entry);
-    if (!g) continue;
-    const left = num(g.resets_left) ?? 0;
-    result.left += left;
-    result.total += num(g.resets_total) ?? 0;
-    if (left <= 0) continue;
-    if (g.usable_now === true) result.usableNow = true;
-    if (!String(g.id ?? '').includes('fable')) result.fableOnly = false;
-    const ends = isoMs(g.ends_at);
-    if (ends !== null && (result.nextExpiry === null || ends < result.nextExpiry)) result.nextExpiry = ends;
-  }
-  return result;
+    if (!g) return [];
+    const id = String(g.id ?? '');
+    return [{ id, kind: grantKind(id, g.clears), left: num(g.resets_left) ?? 0, startsAt: isoMs(g.starts_at), expiresAt: isoMs(g.ends_at) }];
+  });
+}
+
+export interface Held {
+  left: number;
+  /** Soonest expiry among them. */
+  expiresAt: number | null;
+  /** The grant that expires soonest. */
+  id: string;
+}
+
+/** The resets of one kind that can be spent at `now`, or null when there are none. */
+export function heldResets(grants: Grant[], kind: GrantKind, now: number): Held | null {
+  const live = grants
+    .filter(g => g.kind === kind && g.left > 0 && (g.expiresAt ?? Infinity) > now && (g.startsAt ?? 0) <= now)
+    .sort((a, b) => (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity));
+  if (live.length === 0) return null;
+  return { left: live.reduce((n, g) => n + g.left, 0), expiresAt: live[0].expiresAt, id: live[0].id };
 }
 
 /** "today", "in 4 days", "next week", "in 11 weeks"; days turn over at the sleep boundary, not midnight. */
@@ -115,7 +135,9 @@ export interface ExtraRow {
   value: string;
   /** 0-100 when the row has a spend to colour by */
   percent: number | null;
-  context: string;
+  note: string;
+  /** When it ends. */
+  until: string;
 }
 
 function dollars(n: number): string {
@@ -129,23 +151,42 @@ function deadline(ms: number, now: Date): string {
   return `${day}, ${relativeProse(at, now)}`;
 }
 
-/** Rows shown under the limit table for what only the web endpoint reports. */
-export function extraRows(credits: Credit[], grants: ResetGrants | null, now: Date): ExtraRow[] {
-  const rows: ExtraRow[] = credits.map(c => ({
+const GRANT_LABELS: Record<GrantKind, string> = { full: 'Full reset', fable: 'Fable resets', other: 'Other resets' };
+const DAY_MS = 86_400_000;
+
+/** A near expiry carries its hour, because the last evening is when it matters. */
+function expiry(ms: number, now: Date): string {
+  if (ms - now.getTime() >= 7 * DAY_MS) return `expire ${deadline(ms, now)}`;
+  const at = new Date(ms).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const hours = Math.floor((ms - now.getTime()) / 3_600_000);
+  return `expires ${at}, in ${hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours}h`}`;
+}
+
+/** One row per kind of reset the account was given. */
+export function resetRows(grants: Grant[], now: Date, notes: Partial<Record<GrantKind, string | null>> = {}): ExtraRow[] {
+  return (Object.keys(GRANT_LABELS) as GrantKind[])
+    .filter(kind => grants.some(g => g.kind === kind))
+    .map(kind => {
+      const held = heldResets(grants, kind, now.getTime());
+      return {
+        label: GRANT_LABELS[kind],
+        value: held ? `${held.left} left` : 'none left',
+        percent: null,
+        note: (held && notes[kind]) || '',
+        until: held && held.expiresAt !== null ? expiry(held.expiresAt, now) : '',
+      };
+    });
+}
+
+/** Rows for promotional credit, which only the web endpoint reports. */
+export function creditRows(credits: Credit[], now: Date): ExtraRow[] {
+  return credits.map(c => ({
     label: c.label,
     value: `${dollars(c.usedDollars)} of ${dollars(c.limitDollars)} this week`,
     percent: c.limitDollars > 0 ? (c.usedDollars / c.limitDollars) * 100 : null,
-    context: c.endsAt === null ? '' : `ends ${deadline(c.endsAt, now)}`,
+    note: '',
+    until: c.endsAt === null ? '' : `ends ${deadline(c.endsAt, now)}`,
   }));
-  if (grants) {
-    rows.push({
-      label: grants.fableOnly ? 'Fable resets' : 'Limit resets',
-      value: grants.left > 0 ? `${grants.left} left` : 'none left',
-      percent: null,
-      context: grants.left > 0 && grants.nextExpiry !== null ? `expire ${deadline(grants.nextExpiry, now)}` : '',
-    });
-  }
-  return rows;
 }
 
 export function firefoxRoot(): string {

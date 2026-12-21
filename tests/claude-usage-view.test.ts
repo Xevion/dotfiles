@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { limitsIn } from '../src/claude-usage/commands/show.ts';
+import { limitsIn } from '../src/claude-usage/update.ts';
 import { dynamicLines, webRows } from '../src/claude-usage/view.ts';
 
 const grant = (left: number) => ({
@@ -17,13 +17,13 @@ test('a fresh limits response wins over a stale web body, and only web rows are 
   const rows = webRows(JSON.stringify(grant(3)), null, 2 * 3600_000, grant(1));
   expect(rows).toHaveLength(1);
   expect(rows[0].value).toBe('1 left');
-  expect(rows[0].context).not.toContain('as of');
+  expect(rows[0].until).not.toContain('as of');
 });
 
 test('without grants in the limits response the web body still supplies them', () => {
   const rows = webRows(JSON.stringify(grant(3)), null, 2 * 3600_000, {});
   expect(rows[0].value).toBe('3 left');
-  expect(rows[0].context).toContain('(as of 2h ago)');
+  expect(rows[0].until).toContain('(as of 2h ago)');
 });
 
 test('limits taken from a claude.ai body leave its credit entries out of the table', () => {

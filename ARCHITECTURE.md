@@ -219,8 +219,8 @@ and `bun.lock`, so a new binary or module re-runs the script without a line of i
 history report. `src/claude-usage.ts` is only the command line; the rest is in
 `src/claude-usage/`: `commands/` (one file per subcommand), `store.ts` (the event log),
 `sources.ts` (transcripts, archives and readings other programs left on disk),
-`estimate.ts` and `pace.ts` (the arithmetic, no I/O), `picture.ts` (what the log says
-about the current week), `view.ts`, `rows.ts`, `table.ts` and `panel.ts` (rendering),
+`estimate.ts`, `pace.ts`, `promo.ts` and `plan.ts` (the arithmetic, no I/O), `picture.ts` (what the log says
+about the current week), `view.ts`, `rows.ts`, `table.ts`, `summary.ts` and `panel.ts` (rendering),
 `chart.ts`, `chartview.ts`, `graphics.ts` and `octants.ts` (the chart), `api.ts`,
 `client.ts`, `refresh.ts` and `web.ts` (the two endpoints).
 
@@ -245,12 +245,29 @@ about the current week), `view.ts`, `rows.ts`, `table.ts` and `panel.ts` (render
   User-Agent of the signed-in Firefox profile. Without one that row is absent. The same
   response carries the limits in whole percents, which the display falls back to when the
   token endpoint answers 429 (it refuses bursts of more than a few requests a minute).
+- **Promotions.** `promo.ts` lists the periods when usage counts for less against the
+  limits. Logged spend is weighted by them before the rates are fitted, and forecasts count
+  the hours ahead the same way.
+- **Reset plans.** A grant's `clears` list decides what it is: `full` clears the whole weekly
+  limit, `fable` only Fable's part of it. `plan.ts` simulates each way of spending them to
+  the end of the week, at this week's pace or, early on, that of the median past week. The
+  chosen plan and its note are stored in the event log (`planstate.ts`), set from the overlay
+  or with `claude-usage plan`. The hook sends one desktop notification when the plan comes
+  due and one three hours before an unused full reset expires (`remind.ts`). Nothing here
+  spends a reset: that is done by hand on claude.ai.
 - **Overlay.** `claude-usage overlay` reads the screen kitty pipes in, repaints it dimmed
-  and draws the table and the chart as a panel over it.
+  and draws the limits as bars, the chart and the resets held as a panel over it
+  (`summary.ts`). That view takes only `p` and the closing keys; the plans are a menu
+  behind `p`, and a read of several plain characters at once is ignored outside of a note
+  (`keys.ts`). The chart shrinks, then goes, when the window is short.
+- **Refresh process.** The transcript scan, the cookie copy and the rate fit block for
+  hundreds of milliseconds, so the overlay runs them in a detached `claude-usage refresh`
+  (`update.ts`) and draws the stored state meanwhile. Closing early does not stop it, so
+  the reading is still logged.
 - **Chart.** `claude-usage graph` and the overlay draw the week against the expected pace
   (`chart.ts`). `graphics.ts` picks how from the environment: an image through the kitty
   graphics protocol (an SVG rasterized by resvg, whose wasm file is embedded in the
-  binary), octants in kitty behind tmux, braille in other terminals, eighth blocks on
+  binary, sent as deflated pixels because encoding a PNG is slower than drawing the chart), octants in kitty behind tmux, braille in other terminals, eighth blocks on
   the Linux console or without UTF-8. `--render` overrides the choice.
 
 Binaries are built from sources **outside** `.chezmoiroot`: `src/` in this repo,

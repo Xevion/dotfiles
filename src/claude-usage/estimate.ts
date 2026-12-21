@@ -21,6 +21,7 @@ const PRICES: ReadonlyArray<readonly [string, Price]> = [
   ['fable-5-2', [8, 10, 16, 0.2, 40]],
   ['fable-5-1', [10, 12.5, 20, 0.25, 50]],
   ['fable-5', [10, 12.5, 20, 1, 50]],
+  ['opus-5-6', [4, 5, 8, 0.2, 20]],
   ['opus-5-5', [4, 5, 8, 0.2, 20]],
   ['opus-5', [5, 6.25, 10, 0.5, 25]],
   ['opus-4-1', [15, 18.75, 30, 1.5, 75]],
@@ -29,6 +30,7 @@ const PRICES: ReadonlyArray<readonly [string, Price]> = [
   ['opus-4-7', [5, 6.25, 10, 0.5, 25]],
   ['opus-4-8', [5, 6.25, 10, 0.5, 25]],
   ['opus-4', [15, 18.75, 30, 1.5, 75]],
+  ['sonnet-5-6', [2, 2.5, 4, 0.1, 10]],
   ['sonnet-5-5', [2, 2.5, 4, 0.1, 10]],
   ['sonnet-5', [2, 2.5, 4, 0.2, 10]],
   ['sonnet-4', [3, 3.75, 6, 0.3, 15]],
@@ -155,12 +157,47 @@ function series(obs: Observation[], pick: (o: Observation) => number | null, pre
   return out;
 }
 
-function sumSpend(spend: Spend[], from: number, to: number, fable: boolean | null): number {
-  let usd = 0;
-  for (const s of spend) {
-    if (s.ts > from && s.ts <= to && (fable === null || s.fable === fable)) usd += s.usd;
+/** Dollars up to each moment, so a sum over any span is two lookups. */
+interface RunningTotals {
+  ts: Float64Array;
+  fable: Float64Array;
+  other: Float64Array;
+}
+
+const running = new WeakMap<Spend[], RunningTotals>();
+
+function runningTotals(spend: Spend[]): RunningTotals {
+  const sorted = [...spend].sort((a, b) => a.ts - b.ts);
+  const fable = new Float64Array(sorted.length + 1);
+  const other = new Float64Array(sorted.length + 1);
+  sorted.forEach((s, i) => {
+    fable[i + 1] = fable[i] + (s.fable ? s.usd : 0);
+    other[i + 1] = other[i] + (s.fable ? 0 : s.usd);
+  });
+  return { ts: Float64Array.from(sorted, s => s.ts), fable, other };
+}
+
+/** How many entries are at or before `at`. */
+function countUntil(ts: Float64Array, at: number): number {
+  let low = 0;
+  let high = ts.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (ts[mid] <= at) low = mid + 1;
+    else high = mid;
   }
-  return usd;
+  return low;
+}
+
+function sumSpend(spend: Spend[], from: number, to: number, fable: boolean | null): number {
+  let totals = running.get(spend);
+  if (!totals) running.set(spend, (totals = runningTotals(spend)));
+  const a = countUntil(totals.ts, from);
+  const b = countUntil(totals.ts, to);
+  if (b <= a) return 0;
+  const own = totals.fable[b] - totals.fable[a];
+  const other = totals.other[b] - totals.other[a];
+  return fable === null ? own + other : fable ? own : other;
 }
 
 /**
