@@ -81,7 +81,7 @@ Local MCP proxy built from `~/projects/linear-local` (see its `docs/proxy-plan.m
 - [ ] Alacritty config, if it is used at all
 - [ ] Expand the Wakatime config
 - [ ] Firefox: confirm the Windows deploy script from an elevated shell; decide whether Android needs anything beyond Firefox Sync
-- [ ] btop: decide which keys are volatile for the reconciler (`shown_boxes`, `proc_sorting`, `proc_reversed`, `show_disks` flip from the UI); add a YAML adapter once lazygit grows a volatile key
+- [ ] btop: `shown_boxes` is reconciled; decide whether `proc_sorting`, `proc_reversed` and `show_disks` (which also flip from the UI) should be; add a YAML adapter once lazygit grows a volatile key
 - [ ] Replace earlyoom with a Rust service in `~/projects`. Requirements, in priority order:
   - Config file, never argv. earlyoom takes all config as flags, so its `--prefer`/`--avoid`/`--ignore` regexes sit in `/proc/<pid>/cmdline` and every `pgrep -f java` matches the daemon. Not fixable upstream: build tools are transient shell children, so the policy cannot move to systemd unit properties
   - PSI triggers: `poll()` on `/proc/pressure/memory` instead of polling `MemAvailable`, which measures stall time rather than estimating headroom

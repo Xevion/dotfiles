@@ -20,6 +20,11 @@ export const POLICIES: Record<string, Policy> = {
     format: "jsonc",
     volatile: { planActMode: "act" },
   },
+  // btop keeps the quotes as part of the value.
+  "home/.managed/btop/btop.conf": {
+    format: "ini",
+    volatile: { shown_boxes: '"cpu proc mem"' },
+  },
   // OBS saves by rename, which replaces a symlink, so these deploy via modify_.
   "home/.managed/obs-studio/global.ini": {
     format: "ini",
