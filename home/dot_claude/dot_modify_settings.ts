@@ -63,7 +63,8 @@ const desired: Record<string, unknown> = {
         hooks: [
           {
             type: "command",
-            command: "bunx -y ccstatusline@latest --hook",
+            command: "ccstatusline --hook",
+            timeout: 5,
           },
         ],
       },
@@ -73,7 +74,8 @@ const desired: Record<string, unknown> = {
         hooks: [
           {
             type: "command",
-            command: "bunx -y ccstatusline@latest --hook",
+            command: "ccstatusline --hook",
+            timeout: 5,
           },
         ],
       },
@@ -82,8 +84,10 @@ const desired: Record<string, unknown> = {
   worktree: { baseRef: "head" }, // branch off local HEAD; origin/<default> runs stale
   statusLine: {
     type: "command",
-    command: "bunx -y ccstatusline@latest",
+    // Needs `bun add -g ccstatusline`; bunx @latest hits the registry on every repaint.
+    command: "ccstatusline",
     padding: 0,
+    refreshInterval: 10,
   },
   enabledPlugins: {
     "rust-analyzer-lsp@claude-plugins-official": false,
