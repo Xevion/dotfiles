@@ -1,2 +1,3 @@
 [cache]
 auto_recover_targets = true
+local_max_size = "20GiB"
