@@ -101,7 +101,7 @@ const desired: Record<string, unknown> = {
   worktree: { baseRef: "head" }, // branch off local HEAD; origin/<default> runs stale
   statusLine: {
     type: "command",
-    // Needs `bun add -g ccstatusline`; bunx @latest hits the registry on every repaint.
+    // Installed by mise (npm:ccstatusline); bunx @latest hits the registry on every repaint.
     command: "ccstatusline",
     padding: 0,
     refreshInterval: 10,
