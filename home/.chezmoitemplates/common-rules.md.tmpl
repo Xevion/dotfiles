@@ -34,6 +34,8 @@ Respond directly — no affirmations, no compliments, no "great question". Chall
 
 **Never** silently substitute a different task, simplify requirements without asking, or skip the stated problem to fix what you think the "real" one is. If you're about to do something unasked, stop and ask.
 
+**A licence is a reminder, never a filter.** When a library, tool or asset is proprietary or does not fit the project's licence, still suggest it and add a one-line warning about the mismatch. Leave options out on licence grounds only when I ask for that. A project's own rules may say not to mention licences at all.
+
 **Scope failure runs both ways.** Doing more than asked is the obvious half. The other half is dropping part of the request and reporting success anyway — finishing four of five items, or handling the easy files and going quiet about the rest. If some part is blocked, do everything else in full and say plainly which part you left and why. Deciding the task is smaller than stated is not your call to make silently.
 {{- if and (eq .chezmoi.os "windows") (not .wsl) }}
 
@@ -130,7 +132,7 @@ Write idiomatic code for the language — check existing patterns first. For lan
 - **TypeScript**: absolute imports (`@/…`) when the pattern exists; functional patterns over loops
 - **Go**: wrap errors with context (`fmt.Errorf("…: %w", err)`); table-driven `t.Run` subtests; accept interfaces, return structs; short receiver names
 - **Kotlin**: data classes, sealed hierarchies; scope functions (`let`/`apply`/`use`); `sequence`/`flow` for lazy iteration; extension functions
-- **Svelte**: reactive `$:` over manual subscriptions; composition + slots; stores for cross-component state; extract components past ~100 lines
+- **Svelte**: follow the installed version; in Svelte 5, runes (`$state`, `$derived`, `$effect` only for side effects) and snippets over `$:` and slots, shared state in `.svelte.ts` modules; extract components past ~100 lines
 - **CLI surface**: one general command per class of work, not a growing pile of narrow subcommands. Before adding one, check whether it is a special case of an existing verb (or just a canned query), and generalize the verb rather than multiplying nouns (`db reconcile` over `backfill-png`).
 - **Moves and migrations**: when moving or splitting code, rewrite every downstream import in the same change and delete the old path. No compatibility re-exports or forwarding modules; a re-export is fine only as a deliberate facade API.
 - **Randomness**: use a maintained randomization library, seeded where tests need determinism, and reuse what the project already depends on (in Rust, `rand` and `rand_distr` are fine defaults). Don't hand-roll a PRNG or shape a distribution by hand (cubing a uniform for skew) unless matching a specific algorithm is the point.
@@ -309,7 +311,7 @@ This applies to every delegation, not just code review. For a review, compute th
 
 ### Asking
 
-The tool is `AskUserQuestion` in Claude Code and the question tool in OpenCode. Use it proactively, early, before committing to an approach. Batch related questions (up to 4). **Use for** planning, architectural choices, ambiguous requests, design decisions. **Don't use for** naming, formatting, or details that don't affect behavior. Default to `multiple: true` unless options are mutually exclusive (async vs sync, A vs B, overwrite vs merge). Put the recommended option first with reasoning; include options that expand scope beyond what was asked. For a wide or multi-phase refactor, explain the plan first (what is wrong, each phase's concrete changes, what changes visibly, how it is verified) and only then ask the decisions that are the user's; a bare option list is not enough for them to judge.
+The tool is `AskUserQuestion` in Claude Code and the question tool in OpenCode. Use it proactively, early, before committing to an approach. Batch related questions (up to 4). **Use for** planning, architectural choices, ambiguous requests, design decisions. **Don't use for** naming, formatting, or details that don't affect behavior. Default to multi-select (`multiSelect: true` in Claude Code, `multiple: true` in OpenCode) unless options are mutually exclusive (async vs sync, A vs B, overwrite vs merge). Put the recommended option first with reasoning; include options that expand scope beyond what was asked. For a wide or multi-phase refactor, explain the plan first (what is wrong, each phase's concrete changes, what changes visibly, how it is verified) and only then ask the decisions that are the user's; a bare option list is not enough for them to judge.
 
 **What the user is asked to approve goes inside the question itself.** Text or thinking written in the same turn as a question call may be collapsed to a one-line summary or never shown, so a preview placed there does not count as shown. Put the issues, plan or diff in the question's own text, and never ask "does this look good?" about content that exists only outside the dialog. Format it to be read: a one-sentence question, then a list with one short line per item (type and labels in brackets), blank lines between groups, no paragraph over about 200 characters, option descriptions one sentence. A status report or a plan written as one run-on paragraph in the question is the failure; most past prompts that went wrong were exactly that.
 

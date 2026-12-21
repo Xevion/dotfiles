@@ -38,10 +38,11 @@ API lookup, which context7 answers directly. If the answer is in local code, use
 
 ### Choosing a model
 
-**Pass `model` and `effort` explicitly on every dispatch** (Agent tool, Workflow `agent()`). Most
-agent types pin neither, so an omitted `model` inherits the parent and an omitted `effort` runs at
-the model default. Pick by the shape of the task, not the agent type: a `rust-general` dispatch
-can be a mechanical sweep or a design problem.
+**Pass `model` and `effort` explicitly on every dispatch** (Agent tool, Workflow `agent()`). The
+agents in `~/.claude/agents/` pin a model but no effort, so an omitted `effort` runs at the model
+default, and a `model` you pass overrides the pin. The exception is `general-opus-55` and
+`general-sonnet-55`: dispatch those without `model`, or the pin is lost. Pick by the shape of the
+task, not the agent type: a `rust-general` dispatch can be a mechanical sweep or a design problem.
 
 | Task shape | Model | Effort |
 | --- | --- | --- |
@@ -50,7 +51,8 @@ can be a mechanical sweep or a design problem.
 | Judgment inside the task: design-heavy implementation, ambiguous `investigate`/`research`, `code-reviewer` on risky diffs, exploratory `general-purpose` | sonnet | `medium`; `high` for cross-crate, novel or risky work |
 | Planning, architecture, hard debugging after a sonnet pass failed, wide synthesis | opus | `medium` |
 
-- **Opus subagents require explicit user confirmation**; ask before dispatching one.
+- **Opus subagents are fine for the table's Opus row** without asking; give the reason in one line.
+  For any other work, ask before dispatching one.
 - **Never `xhigh` or `max` by default**, and never haiku above `high`. A higher effort for one
   dispatch is fine when you state why. Effort scales thinking volume, not just quality: `xhigh`
   cost 3-5x a `high` run on sonnet, and haiku `xhigh` is mostly thinking tokens.
