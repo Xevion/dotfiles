@@ -1,0 +1,15 @@
+# yt-dlp default config
+
+# Use Firefox Developer Edition cookies for age-gated/auth-required content
+{{- $profiles := glob ".mozilla/firefox/*.dev-edition-default" }}
+--cookies-from-browser firefox{{ if $profiles }}:~/{{ index $profiles 0 }}{{ end }}
+
+# Pick best quality by default
+# --format bestvideo+bestaudio/best
+
+# Embed metadata and thumbnail
+# --embed-thumbnail
+# --embed-metadata
+
+# Output template
+--output "%(title)s [%(id)s].%(ext)s"

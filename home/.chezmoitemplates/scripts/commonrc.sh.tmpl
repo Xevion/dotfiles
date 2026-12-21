@@ -175,8 +175,8 @@ wt() {
 eval `keychain --quiet --eval --agents ssh ~/.ssh/id_rsa`
 {{- else }}
 
-# Native Linux browser (use Vivaldi)
-export BROWSER=vivaldi-stable
+# Native Linux browser (Firefox Developer Edition)
+export BROWSER=/opt/firefox-dev/firefox
 {{ end }}
 
 # atuin (magical shell history with sync)

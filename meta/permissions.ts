@@ -84,6 +84,7 @@ allow(
     "fish",
     "kitty",
     "vivaldi",
+    "firefox",
     "jshell",
     "typst",
     "cmake",
