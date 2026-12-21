@@ -103,6 +103,12 @@ const desired: Record<string, unknown> = {
     "claude.ai Google Calendar",
     "claude.ai Gmail",
   ],
+  deniedMcpServers: [
+    { serverName: "claude.ai Linear" },
+    { serverName: "claude.ai Gmail" },
+    { serverName: "claude.ai Google Calendar" },
+    { serverName: "claude.ai Google Drive" },
+  ],
 };
 
 // Merge: desired keys overwrite current, current-only keys preserved. Plugins
