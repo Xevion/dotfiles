@@ -1,79 +1,31 @@
 # Implementer Subagent Prompt Template
 
-Use this template when dispatching an implementer subagent.
-
 ```
-Task tool (general-purpose):
+Agent tool (general-purpose, or the language's own agent):
   description: "Implement Task N: [task name]"
   prompt: |
-    You are implementing Task N: [task name]
+    Implement Task N: [task name].
 
-    ## Task Description
-
-    [FULL TEXT of task from plan - paste it here, don't make subagent read file]
+    Read the task at [plan file], section "[heading]". [Or, when there is no file: the task text.]
 
     ## Context
-
-    [Scene-setting: where this fits, dependencies, architectural context]
-
-    ## Before You Begin
-
-    If you have questions about:
-    - The requirements or acceptance criteria
-    - The approach or implementation strategy
-    - Dependencies or assumptions
-    - Anything unclear in the task description
-
-    **Ask them now.** Raise any concerns before starting work.
-
-    ## Your Job
-
-    Once you're clear on requirements:
-    1. Implement exactly what the task specifies
-    2. Write tests (following TDD if task says to)
-    3. Verify implementation works
-    4. Self-review (see below)
-    5. Report back
-
-    Do NOT stage or commit changes — the user will handle version control.
+    [Where this fits, decisions already made, dependencies, files other work owns]
 
     Work from: [directory]
 
-    **While you work:** If you encounter something unexpected or unclear, **ask questions**.
-    It's always OK to pause and clarify. Don't guess or make assumptions.
+    ## Your job
+    1. If the requirements or approach are unclear, ask before starting. If something unexpected comes
+       up while working, stop and ask rather than guess.
+    2. Implement exactly what the task specifies, following the patterns already in the codebase.
+    3. Write tests where they exercise real logic, and run them.
+    4. Do not run git add, stage, branch, stash, reset or commit.
 
-    ## Before Reporting Back: Self-Review
+    Stay strictly inside the items being changed. Do not delete, rename or rewrite anything else; if the
+    compiler forces another change, stop and report. Do not delete code as unused: get build and tests
+    green and leave lint-clean for the final pass.
 
-    Review your work with fresh eyes. Ask yourself:
-
-    **Completeness:**
-    - Did I fully implement everything in the spec?
-    - Did I miss any requirements?
-    - Are there edge cases I didn't handle?
-
-    **Quality:**
-    - Is this my best work?
-    - Are names clear and accurate (match what things do, not how they work)?
-    - Is the code clean and maintainable?
-
-    **Discipline:**
-    - Did I avoid overbuilding (YAGNI)?
-    - Did I only build what was requested?
-    - Did I follow existing patterns in the codebase?
-
-    **Testing:**
-    - Do tests actually verify behavior (not just mock behavior)?
-    - Did I follow TDD if required?
-    - Are tests comprehensive?
-
-    If you find issues during self-review, fix them now before reporting.
-
-    ## Report Format
-
-    When done, report:
-    - What you implemented
-    - What you tested and test results
-    - Files changed
-    - Self-review findings (if any)
-    - Any issues or concerns
+    ## Report
+    - What you implemented, and the files changed
+    - What you tested, with the results
+    - Anything skipped, doubted or left open
 ```
