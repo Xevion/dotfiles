@@ -12,6 +12,7 @@ if ! command -v flatpak &> /dev/null; then
     exit 0
 fi
 
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user -y flathub io.mpv.Mpv
 flatpak override --user --filesystem=xdg-config/mpv --env=MPV_HOME="$HOME/.config/mpv" io.mpv.Mpv
 {{ end -}}
