@@ -136,9 +136,9 @@ A focused paragraph or two. No section headers needed unless the scope is large.
 
 ## Step 4: Preview and Confirm
 
-**Show the full issue, then use the Question tool to confirm:**
+**Put the preview inside the Question tool's `question` text.** Text or thinking in the same turn as the call can be collapsed or never shown, so a preview written only there is invisible. For a tree of issues, list every title with its type and labels in the question itself.
 
-Present the preview as text:
+Preview format:
 ```
 Title: [title]
 Project: [project name]
