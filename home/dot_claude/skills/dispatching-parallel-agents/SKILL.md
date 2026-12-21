@@ -1,15 +1,15 @@
 ---
 name: dispatching-parallel-agents
-description: Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies
+description: Use when work splits into large, genuinely independent tracks (unrelated modules, a wide multi-file investigation) that share no state. Not for small tasks or checks you can finish in a few tool calls.
 ---
 
 # Dispatching Parallel Agents
 
 ## Overview
 
-When you have multiple unrelated failures (different test files, different subsystems, different bugs), investigating them sequentially wastes time. Each investigation is independent and can happen in parallel.
+Each subagent rebuilds context, explores and reports back, and you then read its report. Delegate only when the payoff clearly exceeds that cost. If one agent can do the job, use one; do not send agents to check your own work.
 
-**Core principle:** Dispatch one agent per independent problem domain. Let them work concurrently.
+When several large failures are truly unrelated, give each its own agent and let them run concurrently.
 
 ## When to Use
 
@@ -64,10 +64,10 @@ Each agent gets:
 ### 3. Dispatch in Parallel
 
 ```typescript
-// In Claude Code / AI environment
-Task("Fix agent-tool-abort.test.ts failures")
-Task("Fix batch-completion-behavior.test.ts failures")
-Task("Fix tool-approval-race-conditions.test.ts failures")
+// One Agent call per track, all in the same message
+Agent("Fix agent-tool-abort.test.ts failures")
+Agent("Fix batch-completion-behavior.test.ts failures")
+Agent("Fix tool-approval-race-conditions.test.ts failures")
 // All three run concurrently
 ```
 
@@ -170,11 +170,3 @@ After agents return:
 3. **Run full suite** - Verify all fixes work together
 4. **Spot check** - Agents can make systematic errors
 
-## Real-World Impact
-
-From debugging session (2025-10-03):
-- 6 failures across 3 files
-- 3 agents dispatched in parallel
-- All investigations completed concurrently
-- All fixes integrated successfully
-- Zero conflicts between agent changes

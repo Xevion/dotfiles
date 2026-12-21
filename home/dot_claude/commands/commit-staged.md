@@ -58,17 +58,14 @@ listing changes means the extras belong in the body or nowhere.
 - Bad: `feat(cache): ask whether a chunk is held without a runtime`
 - Good: `feat(cache): add ChunkStore::contains_blocking`
 
-**Body: scale it to the change.** Messages should vary widely in size across commits.
+**Body: none by default.** Write the subject and stop, for large diffs and features too. Add a body only
+when a reader of the diff could not tell why the change was made: one to three plain sentences giving
+that why. Bullets are only for genuinely separate parts someone would search the log for, about one
+commit in twenty.
 
-- Small change, or one the subject fully explains (most commits, including big mechanical renames
-  or moves): subject alone.
-- Reason or cause not obvious from the diff: one to three plain sentences on the why. No bullets.
-- Large change with genuinely separate parts: a short paragraph, then two to four short bullets.
-  Rare, not the default for a `feat`.
-
-Never in the body: a diff walkthrough, "X now does Y" restatements, constants, thresholds or
-timings, one bullet per file or module. One headline number is fine when it is the point. Plain
-ASCII, wrapped at 72 columns.
+Strike from a body: anything that says what the code does or now does, every number, size, count,
+threshold or timing, and every file, type or function name the why does not need. Plain ASCII, wrapped
+at 72 columns.
 
 - **NEVER mention:**
   - Test results, coverage percentages, or "all tests pass"
@@ -83,7 +80,6 @@ $ARGUMENTS
 ## Important notes
 
 - You should only use 'git commit' and create a single commit
-- If in plan mode, proceed with the commit anyway - command execution is implied
 - Do not stage any additional files
 - Execute the commit using the Bash tool with a single git commit command
 - Do not use any other tools besides Bash

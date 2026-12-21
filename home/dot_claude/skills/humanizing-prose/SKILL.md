@@ -60,7 +60,7 @@ processors, not plain text. Use ASCII alternatives:
 
 | Symbol | Name | Use instead |
 |--------|------|-------------|
-| `—` | em dash | `, ` or `.` or `--` or rewrite the sentence |
+| `—` | em dash | `, ` or `.` or `:` or rewrite the sentence |
 | `–` | en dash | `-` or "to" for ranges |
 | `…` | ellipsis | `...` |
 | `"` `"` | smart double quotes | straight `"` |

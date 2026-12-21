@@ -60,7 +60,7 @@ Structure:
 [Brief layout description from repo scan]
 
 ## Conventions
-[Corpus-derived conventions relevant to this stack, with @-references to corpus topics]
+[Corpus-derived conventions relevant to this stack, naming corpus topics by plain path. An `@` before a path would load the file into every session.]
 
 ## Restrictions
 [Standard safety restrictions: no destructive commands, etc.]
@@ -69,11 +69,11 @@ Structure:
 **Conventions section** should reference corpus topics by path for the AI agent to read on demand:
 ```markdown
 ### Error Handling
-Follow conventions in @~/.claude/corpus/patterns/error-handling.md
+Before changing error handling, read `~/.claude/corpus/patterns/error-handling.md`
 - [1-2 project-specific notes if applicable]
 
 ### Testing
-Follow conventions in @~/.claude/corpus/patterns/testing-quality.md
+Before writing tests, read `~/.claude/corpus/patterns/testing-quality.md`
 - Test runner: [detected runner]
 - Integration tests: [detected pattern or recommendation]
 ```
@@ -115,19 +115,16 @@ Adapt recipes to the project's actual tools:
 Only generate if the project uses Bun/TypeScript and doesn't have one. Structure based on detected project layout:
 
 ```typescript
-import { defineConfig } from "@xevion/tempo";
+import { defineConfig, task } from "@xevion/tempo";
 
 export default defineConfig({
-  subsystems: {
-    // Based on detected directories
-  },
-  presets: {
-    check: {
-      // Type check + lint + format
-    },
-    test: {
-      // Test runner
-    },
+  tasks: [
+    // One task per command, named by detected directory, e.g. web:types
+    task({ name: "web:types", body: "bunx tsc --noEmit", tags: ["check"] }),
+  ],
+  commands: {
+    check: { description: "Run every check in parallel", tags: ["check"] },
+    test: { description: "Run the tests", tags: ["test"] },
   },
 });
 ```

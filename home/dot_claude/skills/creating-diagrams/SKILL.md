@@ -9,7 +9,7 @@ description: Use when writing documentation, READMEs, or design documents that b
 
 Use **Mermaid** (` ```mermaid ` blocks) as the default tool for all diagrams. Mermaid is text-based, version-controllable, and renders natively on GitHub, GitLab, and Obsidian without any extra tooling.
 
-**Note:** `writing-skills` uses Graphviz `.dot` blocks for skill process flowcharts — don't replace those. This skill covers documentation, READMEs, and visual explanations.
+**Note:** some skills use Graphviz `.dot` blocks for process flowcharts; don't replace those. This skill covers documentation, READMEs, and visual explanations.
 
 ## Which Type to Use
 

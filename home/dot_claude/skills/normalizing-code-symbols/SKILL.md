@@ -46,7 +46,7 @@ rg \
 
 ```
 Is it a comment (any language)?
-  -> ASCII. Always. (// --, /* -> */, <!-- -- -->)
+  -> ASCII. Always. An em dash means rewording the sentence, not typing two hyphens.
 
 Is it in HTML markup / Svelte template / JSX?
   -> HTML entity (&mdash; &middot; &rarr; &plusmn; &hellip; etc.)
@@ -77,7 +77,7 @@ tracing spans, API responses, or UI strings computed in application code.
 
 | Symbol | Replace with |
 |--------|--------------|
-| `—` em dash | `--` |
+| `—` em dash | restructure the sentence: a full stop, colon, comma or "because" (never `--`) |
 | `–` en dash | `-` |
 | `→` right arrow | `->` |
 | `←` left arrow | `<-` |

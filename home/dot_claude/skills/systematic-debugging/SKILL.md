@@ -171,11 +171,13 @@ You MUST complete each phase before proceeding to the next.
 4. **If Fix Doesn't Work**
    - STOP
    - Count: How many fixes have you tried?
-   - If < 3: Return to Phase 1, re-analyze with new information
-   - **If ≥ 3: STOP and question the architecture (step 5 below)**
-   - DON'T attempt Fix #4 without architectural discussion
+   - After the first: return to Phase 1, re-analyze with new information
+   - **After two with the same strategy: STOP and switch strategy (step 5 below)**
+   - DON'T try a third fix with the same approach
 
-5. **If 3+ Fixes Failed: Question Architecture**
+5. **If 2 Fixes Failed: Switch Strategy, Then Question Architecture**
+
+   Add logging, read deeper (callers, dependencies, config), check the docs, or ask.
 
    **Pattern indicating architectural problem:**
    - Each fix reveals new shared state/coupling/problem in different place
@@ -208,7 +210,7 @@ If you catch yourself thinking:
 
 **ALL of these mean: STOP. Return to Phase 1.**
 
-**If 3+ fixes failed:** Question the architecture (see Phase 4.5)
+**If 2 fixes failed:** Switch strategy and question the architecture (see Phase 4.5)
 
 ## Common Rationalizations
 
@@ -221,7 +223,7 @@ If you catch yourself thinking:
 | "Multiple fixes at once saves time" | Can't isolate what worked. Causes new bugs. |
 | "Reference too long, I'll adapt the pattern" | Partial understanding guarantees bugs. Read it completely. |
 | "I see the problem, let me fix it" | Seeing symptoms ≠ understanding root cause. |
-| "One more fix attempt" (after 2+ failures) | 3+ failures = architectural problem. Question pattern, don't fix again. |
+| "One more fix attempt" (after 2+ failures) | Two failures mean the strategy is wrong. Switch it, don't guess again. |
 
 ## Quick Reference
 

@@ -6,42 +6,17 @@ description: "Session triage — auto-activates on first message to calibrate ap
 
 Calibrate your approach before starting work. Run this on the user's first substantive message of a session.
 
-## CRITICAL: Question Tool FIRST
+## Ask before committing to an approach
 
-**You MUST call the Question tool BEFORE doing ANY of the following:**
-- Reading or exploring code
-- Searching the codebase (Glob, Grep, etc.)
-- Dispatching subagents
-- Diagnosing problems
-- Proposing solutions
+Ask the user how they want to work before you settle on an approach. A light read first is fine and often makes the questions better: the files the request names, the project instructions, a quick search. Stop before a wide exploration, a diagnosis, dispatched subagents or a proposed solution.
 
-The entire point of intake is to ask the user how they want to work BEFORE you start working. If you explore the codebase first, you've already committed to an approach without consulting the user — that defeats the purpose.
+If the user invokes intake after work has started, ask the calibration questions about what comes next. Work already done does not settle the approach.
 
-**"Already explored" is NOT an excuse to skip intake.** If the user invokes intake after you've already done work, that means you should have done intake earlier. Do not say "intake is retroactive" or "I already explored so let me just ask about next steps." Reset. Ask the calibration questions now. The work you already did doesn't change the user's right to choose the approach going forward.
-
-**Anti-pattern 1 (WRONG) — skipping intake because you already explored:**
+**Example:**
 > User: "The canvas zoom is broken"
-> AI: *reads 5 files, diagnoses root cause, proposes solution* "Want me to plan this or just build it?"
-
-This is NOT intake. This is skipping intake entirely and asking a token question after you've already decided the approach.
-
-**Anti-pattern 2 (WRONG) — omitting the Research dimension:**
-> User: "Look into the deployment setup"
-> AI: *asks about scope and implementation priorities, but no question about research depth*
-
-If the user's task involves understanding something, the Research dimension is MANDATORY. Don't assume they want to jump to building.
-
-**Anti-pattern 3 (WRONG) — asking questions as plain text instead of the Question tool:**
-> User: "I want you to research this"
-> AI: "What aspects do you want researched? For example: - bullet 1 - bullet 2 - bullet 3"
-
-This is NOT using the Question tool. Plain-text lists of options are NOT a substitute. If you're asking the user to choose between options, USE THE QUESTION TOOL. Always.
-
-**Correct pattern:**
-> User: "The canvas zoom is broken"
-> AI: *calls Question tool with 2-3 calibration questions about approach, scope, research depth*
+> AI: *opens the zoom handler, then asks 2-3 calibration questions about approach, scope and research depth*
 > User: *selects options*
-> AI: *NOW explores codebase according to chosen approach*
+> AI: *explores and works according to the chosen approach*
 
 ## When to Activate
 
@@ -69,7 +44,7 @@ Scale triage complexity to the task's ambiguity:
 
 ## Rules
 
-1. **Question tool BEFORE exploration.** Do not read files, search code, or dispatch subagents before calling the Question tool. You may read the skill itself, but that's it. Your first substantive action after loading this skill must be the Question tool call.
+1. **Questions before wide exploration.** A light read to ground the questions comes first; everything larger waits for the answers.
 
 2. **ONE Question tool call.** Batch ALL questions into a single call. Never ask one question, wait for an answer, then ask another. The Question tool supports up to 4 questions — use them.
 
@@ -83,7 +58,7 @@ Scale triage complexity to the task's ambiguity:
 
 7. **Labels are button text.** Keep labels under 30 characters. Put all reasoning, trade-offs, and context in descriptions.
 
-8. **NEVER substitute plain text for the Question tool.** If you're presenting options for the user to choose from — at intake or any later decision point — use the Question tool. Bullet-point lists in prose are not interactive, not structured, and not what the user wants. The Question tool exists for a reason. Use it.
+8. **Offer choices through the question tool,** at intake and at later decision points, not as a bullet list in prose.
 
 ## Question Dimensions
 
@@ -119,7 +94,7 @@ Pick from these based on what's actually ambiguous. Research is almost always re
 
 ## After Triage
 
-1. Wait for the user's selections. Do NOT start exploring while waiting.
+1. Wait for the user's selections. Don't start wide exploration while waiting.
 2. Confirm the calibrated plan in 2-3 sentences. Not a monologue.
-3. NOW begin codebase exploration and work, following the chosen approach.
+3. Begin codebase exploration and work, following the chosen approach.
 4. Continue using the Question tool at decision points throughout the session, scaled to the interaction style the user selected.
