@@ -15,18 +15,16 @@ Manage the lifecycle of Linear issues during active work sessions. This skill ha
 
 Get these names right; guessing them is a recurring source of failed calls.
 
-- **Writes are `save_issue` and `save_comment`.** Both create when `id` is omitted and update when
-  it is present. There is no `update_issue`, no `create_issue`, no `create_comment`, and no
-  `add_comment` — those names do not exist and calls to them fail.
-- **`save_issue` takes a `patch` array of anchored string edits.** That is the right way to tick a
-  checkbox or amend one section of a long description, instead of resending the whole body and
-  risking clobbering it.
-- **Reads:** `get_issue` for one issue's full description, `list_issues` for a filtered set,
-  `list_comments` only when you actually need the discussion.
-- **Always filter `list_issues` by project and set an explicit `limit`.** The workspace is a single
-  team hosting many unrelated projects, and the default returns 50 drawn from all of them. The list
-  response already carries title, status, labels and priority, so don't follow it with `get_issue`
-  per row.
+- **Writes:** `CreateIssue`, `UpdateIssue`, `PostComment` and `EditComment`. They take UUIDs, so
+  resolve an identifier such as XEV-123 with `RetrieveEntities` first.
+- **To change part of a description,** pass `UpdateIssue` a `description` array with a
+  `{type: "patch", value: <v4a diff>}` operation. That ticks a checkbox or amends one section
+  without resending the whole body and risking clobbering it.
+- **Reads:** `RetrieveEntities` for one issue (select `description`, and `comments` only when you
+  need the discussion), `ListIssues` for a filtered set, `SearchEntities` for keywords.
+- **Always list issues through the `Project` view and set an explicit `limit`** (default 25, at
+  most 50). The workspace is a single team hosting many unrelated projects. The list response
+  already carries title, status and priority, so don't retrieve each row afterwards.
 - **Labels are workspace-global.** There is no per-project label scoping, so projects share one
   pool by design. Some labels are team-scoped and will not appear in a workspace-level label
   listing.
@@ -47,7 +45,7 @@ This skill auto-activates based on pattern matching. The key distinction is **ac
 
 ### Ambient (project-aware)
 
-**If the current project's CLAUDE.md contains a `## Linear Issue Tracking` section**, this skill is ambient for the entire session. This means:
+**If the current project's CLAUDE.md contains a `## Linear` section**, this skill is ambient for the entire session. This means:
 
 - **When completing a feature, fix, or significant change**, proactively ask: "Should I update any Linear issues to reflect this work?" — don't wait for the user to remember.
 - **When the user describes work that sounds like it maps to an existing issue**, check Linear and surface the match: "This looks like it could be XEV-### — want me to update it?"
@@ -66,9 +64,9 @@ This skill auto-activates based on pattern matching. The key distinction is **ac
 
 **Explicit invocation:** `/linear-workflow`
 
-## CRITICAL: Use the Question Tool for ALL Decisions
+## Ask decisions with the question tool
 
-**Every decision point in this skill MUST use the Question tool.** Do not present options as plain text. If you're asking the user to choose, confirm, or weigh in — use the Question tool. Always.
+At each decision point in this skill, ask with the question tool instead of listing options in prose.
 
 **Default to `multiSelect: true`** unless options are mutually exclusive.
 
@@ -78,7 +76,7 @@ This skill auto-activates based on pattern matching. The key distinction is **ac
 
 When an issue ID is mentioned with implied action:
 
-1. **Fetch the issue** via `get_issue` — pull title, status, priority, labels, assignee, description
+1. **Fetch the issue** via `RetrieveEntities`: title, status, priority, labels, assignee, description
 2. **Present a brief summary** — title, current status, priority, assignee
 3. **Offer contextual actions** via the Question tool (`multiSelect: true`):
    - Actions depend on the current status (see Status Transitions below)
@@ -177,7 +175,7 @@ Do NOT suggest comments for trivial status changes (e.g., Backlog → Todo with 
 When the user asks "are there related issues?" or "does this affect any Linear issues?":
 
 1. **Identify what's being worked on** — gather file paths, feature names, component names from the current session context
-2. **Search Linear** via `list_issues` with relevant filters:
+2. **Search Linear** via `SearchEntities` for keywords and `ListIssues` with relevant filters:
    - Search by project (if detected from CLAUDE.md)
    - Filter to open statuses (Backlog, Todo, In Progress)
    - Search issue titles and descriptions for keywords matching the current work
@@ -194,7 +192,7 @@ When the user asks "are there related issues?" or "does this affect any Linear i
 
 Check for Linear configuration in order:
 
-1. **CLAUDE.md in current project** — look for a `## Linear Issue Tracking` section containing project name, team, and domain labels
+1. **CLAUDE.md in current project** — look for a `## Linear` section containing the project name and domain labels
 2. **Session context** — if the user mentioned a project or issue ID earlier in the conversation
 3. **If not found** — ask which project/workspace to use via the Question tool
 
@@ -217,6 +215,6 @@ When the user is working on multiple issues in one session:
 
 ## Error Handling
 
-- If `get_issue` fails (issue not found, wrong workspace), say so clearly and ask for the correct ID
+- If `RetrieveEntities` fails (issue not found, wrong workspace), say so clearly and ask for the correct ID
 - If a status transition is invalid (e.g., Done → Todo, which isn't in the map), explain which transitions are valid from the current state
 - If the user references an issue that's already Done/Cancelled, note the current status before offering reopen options

@@ -9,9 +9,9 @@ description: Scaffold new Linear projects with label taxonomies, milestones, and
 
 Create fully configured Linear projects with domain-specific labels, optional milestones, and a CLAUDE.md integration section. Audits existing workspace state to prevent duplication.
 
-## CRITICAL: Use the Question Tool for ALL Decisions
+## Ask decisions with the question tool
 
-**Every decision point in this skill MUST use the Question tool.** Do not present options as plain text, bullet lists, or inline prose. If you're asking the user to choose, confirm, or weigh in — use the Question tool. Always.
+At each decision point in this skill, ask with the question tool instead of listing options in prose.
 
 **This includes:**
 - Whether to create a new project or update an existing one
@@ -27,16 +27,16 @@ Create fully configured Linear projects with domain-specific labels, optional mi
 
 - Issue prefixes are **team-level** in Linear's data model. `XEV-` is the key for the "Xevion's Personal" team. Each workspace typically has one team, so the prefix is effectively per-workspace — all projects within the team share it.
 - `MOT-` is a different workspace with its own team (configured as a project-level MCP server), not a project under XEV-.
-- The team name (e.g., "Xevion's Personal") may match the workspace name. Don't confuse them — `list_teams` returns teams, not workspaces.
+- The team name (e.g., "Xevion's Personal") may match the workspace name. Don't confuse them — `ListTeams` returns teams, not workspaces.
 - When the Linear MCP is configured at the project level, it connects to a specific workspace. Don't assume all projects use the same workspace.
 
 ## Step 1: Reuse Audit
 
 **Before creating anything, understand what already exists.**
 
-1. Query `list_projects` — get existing projects with their status and priority
-2. Query `list_issue_labels` with `limit: 250` — catalog **all** workspace and team labels. If the response indicates more pages, paginate with the cursor until you have every label. **You must see the complete label list before suggesting new ones — partial results cause duplicate label creation.**
-3. Query `list_issue_statuses` for the team — confirm the status workflow
+1. Query `ListProjects` — get existing projects with their status and priority
+2. Query `ListIssueLabels` with `limit: 50` — catalog **all** workspace and team labels. Page with `skip` until you have every label. **You must see the complete label list before suggesting new ones — partial results cause duplicate label creation.**
+3. Retrieve the team with `RetrieveEntities` and read its `issueStates` to confirm the status workflow
 
 Present a brief summary of what exists, then use the Question tool (`multiSelect: false`):
 
@@ -160,9 +160,9 @@ No "Cancel" option — if the user wants to bail, they'll say so naturally.
 
 Execute in order:
 
-1. **Create project** via `save_project` — name, summary, description, priority, lead, team, start date
-2. **Create new labels** via `create_issue_label` — only the genuinely new ones
-3. **Create milestones** via `save_milestone` — if any were defined
+1. **Create project** via `CreateProject`: name, `description` (the summary, at most 255 characters), `content` (the full text), priority, lead, teams, start date
+2. **Create new labels** via `CreateIssueLabel` — only the genuinely new ones
+3. **Create milestones** via `CreateProjectMilestone` — if any were defined
 
 Report results with URLs after each step.
 
@@ -198,7 +198,7 @@ writing code", "don't mark Done until confirmed", or which MCP tools to call.
 
 Colors are auto-assigned — don't ask the user. When creating new labels:
 
-- Pick colors that are visually distinct from existing labels (query first with `list_issue_labels`)
+- Pick colors that are visually distinct from existing labels (query first with `ListIssueLabels`)
 - Avoid reusing the exact hex of an existing label for a different domain
 - Stick to saturated, easily distinguishable colors — avoid pastels that blend together
 

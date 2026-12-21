@@ -13,9 +13,9 @@ Create well-structured Linear issues with automatic project detection, contextua
 
 **Workspace note:** Issue prefixes are **team-level** in Linear's data model. `XEV-` is the key for the "Xevion's Personal" team. Each workspace typically has one team, so the prefix is effectively per-workspace. `MOT-` is a different workspace with its own team. The prefix comes from whichever Linear MCP is configured, not from the project.
 
-## CRITICAL: Use the Question Tool for ALL Decisions
+## Ask decisions with the question tool
 
-**Every decision point in this skill MUST use the Question tool.** Do not present options as plain text, bullet lists, or inline prose. If you're asking the user to choose, confirm, or weigh in — use the Question tool. Always.
+At each decision point in this skill, ask with the question tool instead of listing options in prose.
 
 **This includes:**
 - Project selection (when not auto-detected)
@@ -31,9 +31,9 @@ Create well-structured Linear issues with automatic project detection, contextua
 
 Check for Linear configuration in order:
 
-1. **CLAUDE.md in current project** — look for a `## Linear Issue Tracking` section containing project name, team, domain labels
+1. **CLAUDE.md in current project** — look for a `## Linear` section containing the project name and domain labels
 2. **If not found** — use the Question tool to present existing Linear projects:
-   - Query `list_projects` first
+   - Query `ListProjects` first
    - Present project names with summaries as options
    - Include a "No project (standalone)" option
    - Include a "Create new project" option (suggest the `linear-project` skill)
@@ -51,7 +51,7 @@ Check for Linear configuration in order:
 
 - **Type** — infer from context: broken behavior → Bug, new capability → Feature, improving existing behavior → Improvement, code restructuring → Refactoring, open question → Spike/Investigation
 - **Priority** — use the priority guidelines at the bottom of this skill
-- **Labels** — query existing labels with `list_issue_labels` using `limit: 250` BEFORE drafting. Paginate if needed — you must have the **complete** label list. Pick the right type label + any obvious domain labels from the project's CLAUDE.md label list. 1-3 labels total.
+- **Labels** — query existing labels with `ListIssueLabels` before drafting (`limit: 50` is the maximum; page with `skip`) until you have the **complete** label list. Pick the right type label + any obvious domain labels from the project's CLAUDE.md label list. 1-3 labels total.
 
 **Only ask when needed:**
 
@@ -167,10 +167,10 @@ No "Cancel" option — if the user wants to bail, they'll say so naturally.
 
 ## Step 5: Create
 
-Call `save_issue` with all fields. After creation:
+Call `CreateIssue` with all fields. After creation:
 - Report the issue ID and URL
-- If sub-issues were planned, create them sequentially with `parentId` set to the parent
-- If relations were specified, include `blockedBy`/`blocks`/`relatedTo` arrays
+- If sub-issues were planned, create them sequentially with `parent: {id}` set to the parent
+- If relations were specified, pass them in `relationships` (`isBlockedBy`, `isBlocking`, `isRelatedTo`)
 
 ## Label Guidelines
 
