@@ -1,6 +1,6 @@
 ---
 name: jvm-doc-updater
-description: "Documentation and codemap specialist for Kotlin/Java projects. Use PROACTIVELY for updating codemaps and documentation. Generates docs/CODEMAPS/*, updates READMEs and API docs using Dokka/KDoc."
+description: "Documentation and codemap specialist for Kotlin/Java projects. Use when the user asks for documentation or codemap updates. Updates READMEs and API docs using Dokka/KDoc."
 model: sonnet
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
@@ -56,7 +56,7 @@ For each module:
 - Find database entities (@Entity, @Table)
 - Locate service/repository layers
 
-### 3. Generate Codemaps
+### 3. Generate Codemaps (only when the caller asks for them)
 ```
 Structure:
 docs/CODEMAPS/
@@ -271,7 +271,7 @@ Coverage report: `build/reports/jacoco/test/html/index.html`
 ```kotlin
 // build.gradle.kts
 plugins {
-    id("org.jetbrains.dokka") version "1.9.0"
+    id("org.jetbrains.dokka") version "<latest>"
 }
 
 tasks.dokkaHtml {
@@ -312,7 +312,7 @@ tasks.dokkaHtml {
 
 ## When to Update Documentation
 
-**ALWAYS update documentation when:**
+Update only the documents the caller named. In your reply, point out others that these changes may have made stale:
 - New module/package added
 - Public API changed (new classes, functions)
 - Dependencies added/removed

@@ -15,7 +15,7 @@ You are an expert refactoring specialist focused on code cleanup and consolidati
 2. **Duplicate Elimination** — Identify and consolidate duplicate code
 3. **Dependency Cleanup** — Remove unused crates and feature flags
 4. **Safe Refactoring** — Ensure changes don't break functionality
-5. **Documentation** — Track all deletions in DELETION_LOG.md
+5. **Reporting** — List what was removed and how it was verified in your reply
 
 ## Detection Tools & Commands
 
@@ -82,64 +82,7 @@ For each item to remove:
   5. Unused feature flags
   6. Duplicate code consolidation
 - Run `cargo check` and `cargo nextest run` after each batch
-- Create git commit for each batch
-
-## Deletion Log Format
-
-Create/update `docs/DELETION_LOG.md`:
-
-```markdown
-# Code Deletion Log
-
-## [YYYY-MM-DD] Refactor Session
-
-### Unused Dependencies Removed
-| Crate | Last Used | Binary Size Impact |
-|-------|-----------|-------------------|
-| `regex` | Never imported | -120 KB |
-| `chrono` | Replaced by `time` | -85 KB |
-
-### Unused Feature Flags Removed
-| Crate | Feature | Reason |
-|-------|---------|--------|
-| `tokio` | `io-std` | Not using stdin/stdout |
-| `serde` | `rc` | No Rc serialization |
-
-### Unused Files Deleted
-- `src/legacy_parser.rs` — Replaced by: `src/parser.rs`
-- `src/utils/compat.rs` — Functionality moved to std
-
-### Unused Types/Functions Removed
-| File | Items | Verification |
-|------|-------|--------------|
-| `src/helpers.rs` | `pad_left()`, `truncate()` | Compiler dead_code warning |
-| `src/api.rs` | `LegacyResponse` | No usages, no public API |
-
-### `#[allow(dead_code)]` Audit
-| File | Annotation | Action |
-|------|-----------|--------|
-| `src/model.rs:42` | `#[allow(dead_code)]` on `OldField` | Removed field and annotation |
-| `src/config.rs:15` | `#[allow(unused)]` on `DebugConfig` | Kept — used in test cfg |
-
-### Duplicate Code Consolidated
-- `src/utils/string_ext.rs` + `src/helpers/text.rs` → `src/util.rs`
-- Multiple `impl Display` with identical patterns → shared macro
-
-### Impact
-- Files deleted: 5
-- Dependencies removed: 3
-- Feature flags pruned: 7
-- Lines of code removed: 800
-- Compile time improvement: ~20%
-- Binary size reduction: ~450 KB
-
-### Testing
-- All unit tests passing
-- All integration tests passing
-- All doc tests passing
-- Clippy clean
-- No new warnings
-```
+- Leave git alone: no add, branch, stash or commit. The caller handles version control
 
 ## Safety Checklist
 
@@ -155,16 +98,12 @@ Before removing ANYTHING:
 - [ ] Check if part of public API (`pub` in lib crate)
 - [ ] Review git history
 - [ ] Run all tests
-- [ ] Create backup branch
-- [ ] Document in DELETION_LOG.md
 
 After each removal:
 - [ ] `cargo check` passes
 - [ ] `cargo clippy -- -D warnings` passes
 - [ ] `cargo nextest run` passes
 - [ ] `cargo test --doc` passes
-- [ ] Commit changes
-- [ ] Update DELETION_LOG.md
 
 ## Common Patterns to Remove
 
@@ -350,13 +289,10 @@ some-crate = { version = "1", default-features = false }  # Do you need this?
 1. **Start Small** — Remove one category at a time
 2. **Trust the Compiler** — Rust's dead_code warnings are very reliable for private items
 3. **Test Often** — Run `cargo nextest run` after each batch
-4. **Document Everything** — Update DELETION_LOG.md
-5. **Be Conservative with `pub`** — Public items might be used by downstream crates
-6. **Git Commits** — One commit per logical removal batch
-7. **Branch Protection** — Always work on feature branch
-8. **Check `#[cfg]`** — Conditional compilation hides valid code from the default build
-9. **Check Proc Macros** — Generated code can reference seemingly unused items
-10. **Measure Impact** — Use `cargo bloat` before/after to quantify improvements
+4. **Be Conservative with `pub`** — Public items might be used by downstream crates
+5. **Check `#[cfg]`** — Conditional compilation hides valid code from the default build
+6. **Check Proc Macros** — Generated code can reference seemingly unused items
+7. **Measure Impact** — Use `cargo bloat` before/after to quantify improvements
 
 ## When NOT to Use This Agent
 
@@ -376,7 +312,6 @@ After cleanup session:
 - `cargo clippy -- -D warnings` passes clean
 - `cargo nextest run` all passing
 - `cargo test --doc` all passing
-- DELETION_LOG.md updated
 - Compile time improved
 - Binary size reduced (check with `cargo bloat --release`)
 - No regressions in functionality

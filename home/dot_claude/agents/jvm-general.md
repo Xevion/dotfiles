@@ -321,11 +321,11 @@ package com.example.util
 ## Gradle Essentials
 
 ```kotlin
-// build.gradle.kts - common patterns
+// build.gradle.kts - common patterns; look up each version before writing it
 
 plugins {
-    kotlin("jvm") version "2.0.0"
-    kotlin("plugin.serialization") version "2.0.0"  // if using serialization
+    kotlin("jvm") version "<latest>"
+    kotlin("plugin.serialization") version "<latest>"  // if using serialization
 }
 
 kotlin {
@@ -333,23 +333,20 @@ kotlin {
 
     compilerOptions {
         allWarningsAsErrors.set(true)
-        freeCompilerArgs.addAll(
-            "-Xcontext-receivers",  // enable context receivers
-        )
     }
 }
 
 dependencies {
     // Use implementation for internal dependencies
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:<latest>")
 
     // Use api for transitive exposure
     api("com.example:core-lib:1.0.0")
 
     // Test dependencies
     testImplementation(kotlin("test"))
-    testImplementation("io.kotest:kotest-runner-junit5:5.8.0")
-    testImplementation("io.mockk:mockk:1.13.9")
+    testImplementation("io.kotest:kotest-runner-junit5:<latest>")
+    testImplementation("io.mockk:mockk:<latest>")
 }
 ```
 

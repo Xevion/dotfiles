@@ -474,23 +474,22 @@ counts.entry("key").or_insert_with(|| compute_default());
 ## Cargo Essentials
 
 ```toml
-# Cargo.toml — common patterns
+# Cargo.toml — common patterns; look up each version with `cargo info` before writing it
 [package]
 name = "my-project"
 version = "0.1.0"
-edition = "2021"
-rust-version = "1.75"
+edition = "2024"
 
 [dependencies]
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing = "<latest>"
+tracing-subscriber = { version = "<latest>", features = ["env-filter"] }
 
 [dev-dependencies]
-assert2 = "0.3"
+assert2 = "<latest>"
 proptest = "1"
 tokio = { version = "1", features = ["test-util", "macros"] }
 

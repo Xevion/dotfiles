@@ -1,6 +1,6 @@
 ---
 name: rust-doc-updater
-description: "Documentation and codemap specialist for Rust projects. Use PROACTIVELY for updating codemaps and documentation. Generates docs/CODEMAPS/*, updates READMEs and API docs using rustdoc."
+description: "Documentation and codemap specialist for Rust projects. Use when the user asks for documentation or codemap updates. Updates READMEs and API docs using rustdoc."
 model: sonnet
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
@@ -63,7 +63,7 @@ For each crate/module:
 - Locate trait definitions and implementations
 - Identify feature flags and conditional compilation
 
-### 3. Generate Codemaps
+### 3. Generate Codemaps (only when the caller asks for them)
 ```
 Structure:
 docs/CODEMAPS/
@@ -435,7 +435,7 @@ Coverage report: `tarpaulin-report.html`
 
 ## When to Update Documentation
 
-**ALWAYS update documentation when:**
+Update only the documents the caller named. In your reply, point out others that these changes may have made stale:
 - New crate/module added to workspace
 - Public API changed (new types, functions, traits)
 - Dependencies added/removed

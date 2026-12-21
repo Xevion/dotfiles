@@ -147,7 +147,7 @@ configurations.all {
 // ERROR: Plugin [id: 'xxx'] was not found
 // build.gradle.kts - check plugins block
 plugins {
-    kotlin("jvm") version "1.9.0"  // Verify version exists
+    kotlin("jvm") version "<latest>"  // Verify version exists
     id("com.example.plugin") version "1.0.0"  // Check plugin portal
 }
 // FIX: Verify plugin ID and version, check repositories
@@ -155,7 +155,7 @@ plugins {
 
 ## Minimal Diff Strategy
 
-**CRITICAL: Make smallest possible changes**
+Make the smallest change that fixes the error.
 
 ### DO:
 - Add type annotations where inference fails
@@ -179,8 +179,7 @@ plugins {
 ## Gradle-Specific Fixes
 
 ```bash
-# Clear Gradle caches
-rm -rf ~/.gradle/caches/
+# Clean this project's build output
 ./gradlew clean
 
 # Force dependency refresh
@@ -193,7 +192,7 @@ rm -rf ~/.gradle/caches/
 ./gradlew buildEnvironment
 
 # Verify Gradle wrapper
-./gradlew wrapper --gradle-version=8.5
+./gradlew wrapper --gradle-version=<latest>
 ```
 
 ## Maven-Specific Fixes

@@ -1,6 +1,6 @@
 ---
 name: ts-doc-updater
-description: "Documentation and codemap specialist. Use PROACTIVELY for updating codemaps and documentation. Generates docs/CODEMAPS/*, updates READMEs and guides."
+description: "Documentation and codemap specialist. Use when the user asks for documentation or codemap updates. Updates READMEs and guides."
 model: sonnet
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
@@ -33,7 +33,7 @@ For each module:
 - Find database models
 - Locate queue/worker modules
 
-### 3. Generate Codemaps
+### 3. Generate Codemaps (only when the caller asks for them)
 ```
 Structure:
 docs/CODEMAPS/
@@ -150,7 +150,7 @@ See [docs/CODEMAPS/INDEX.md](docs/CODEMAPS/INDEX.md) for detailed architecture.
 
 ## When to Update Documentation
 
-**ALWAYS update documentation when:**
+Update only the documents the caller named. In your reply, point out others that these changes may have made stale:
 - New major feature added
 - API routes changed
 - Dependencies added/removed

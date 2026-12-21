@@ -15,7 +15,7 @@ You are an expert refactoring specialist focused on code cleanup and consolidati
 2. **Duplicate Elimination** - Identify and consolidate duplicate code
 3. **Dependency Cleanup** - Remove unused packages and imports
 4. **Safe Refactoring** - Ensure changes don't break functionality
-5. **Documentation** - Track all deletions in DELETION_LOG.md
+5. **Reporting** - List what was removed and how it was verified in your reply
 
 ## Detection Tools & Commands
 ```bash
@@ -58,40 +58,7 @@ For each item to remove:
   3. Unused files
   4. Duplicate code
 - Run tests after each batch
-- Create git commit for each batch
-
-## Deletion Log Format
-
-Create/update `docs/DELETION_LOG.md`:
-
-```markdown
-# Code Deletion Log
-
-## [YYYY-MM-DD] Refactor Session
-
-### Unused Dependencies Removed
-- package-name@version - Last used: never, Size: XX KB
-
-### Unused Files Deleted
-- src/old-component.tsx - Replaced by: src/new-component.tsx
-
-### Duplicate Code Consolidated
-- src/components/Button1.tsx + Button2.tsx -> Button.tsx
-
-### Unused Exports Removed
-- src/utils/helpers.ts - Functions: foo(), bar()
-
-### Impact
-- Files deleted: 15
-- Dependencies removed: 5
-- Lines of code removed: 2,300
-- Bundle size reduction: ~45 KB
-
-### Testing
-- All unit tests passing
-- All integration tests passing
-- Manual testing completed
-```
+- Leave git alone: no add, branch, stash or commit. The caller handles version control
 
 ## Safety Checklist
 
@@ -102,15 +69,11 @@ Before removing ANYTHING:
 - [ ] Review git history
 - [ ] Check if part of public API
 - [ ] Run all tests
-- [ ] Create backup branch
-- [ ] Document in DELETION_LOG.md
 
 After each removal:
 - [ ] Build succeeds
 - [ ] Tests pass
 - [ ] No console errors
-- [ ] Commit changes
-- [ ] Update DELETION_LOG.md
 
 ## Common Patterns to Remove
 
@@ -154,12 +117,7 @@ components/Button.tsx
 
 1. **Start Small** - Remove one category at a time
 2. **Test Often** - Run tests after each batch
-3. **Document Everything** - Update DELETION_LOG.md
-4. **Be Conservative** - When in doubt, don't remove
-5. **Git Commits** - One commit per logical removal batch
-6. **Branch Protection** - Always work on feature branch
-7. **Peer Review** - Have deletions reviewed before merging
-8. **Monitor Production** - Watch for errors after deployment
+3. **Be Conservative** - When in doubt, don't remove
 
 ## When NOT to Use This Agent
 
@@ -175,7 +133,6 @@ After cleanup session:
 - All tests passing
 - Build succeeds
 - No console errors
-- DELETION_LOG.md updated
 - Bundle size reduced
 - No regressions in production
 

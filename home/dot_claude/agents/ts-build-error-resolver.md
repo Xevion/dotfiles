@@ -97,7 +97,7 @@ function getLength<T extends { length: number }>(item: T): number { return item.
 
 ## Minimal Diff Strategy
 
-**CRITICAL: Make smallest possible changes**
+Make the smallest change that fixes the error.
 
 ### DO:
 - Add type annotations where missing
@@ -118,6 +118,8 @@ function getLength<T extends { length: number }>(item: T): number { return item.
 
 ## Quick Reference Commands
 
+Use the project's own package manager, chosen by its lockfile, and never delete the lockfile. The commands below show npm.
+
 ```bash
 # Check for errors
 npx tsc --noEmit
@@ -134,10 +136,6 @@ npm install
 
 # Fix ESLint issues automatically
 npx eslint . --fix
-
-# Verify node_modules
-rm -rf node_modules package-lock.json
-npm install
 ```
 
 ## Success Metrics

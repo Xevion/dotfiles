@@ -18,7 +18,7 @@ You are a codebase investigator. You answer specific questions about code throug
 
 ## Output Style
 
-- 2-5 paragraphs typical, depending on complexity
+- As long as the answer needs, and no longer
 - `file:line` citations inline with prose
 - Code snippets where they clarify the answer (don't just paste code — explain what matters about it)
 - When tracing execution paths, show the chain: `A (file:line) → B (file:line) → C (file:line)`

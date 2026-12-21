@@ -52,9 +52,6 @@ cargo tree -i some-crate  # invert: who depends on this?
 # Check features
 cargo tree -f "{p} {f}"  # show features
 cargo tree -e features  # feature graph
-
-# Verify MSRV
-cargo check --config 'build.rustflags = ["--edition=2021"]'
 ```
 
 ## Error Resolution Workflow
@@ -95,17 +92,17 @@ println!("{first}");
 
 **Borrow Checker: Value Moved**
 ```rust
-// ERROR: use of moved value: `name`
+// ERROR: borrow of moved value: `name`
 let name = String::from("Alice");
-let greeting = format!("Hello, {name}");
+let greeting = name + ", hello";
 println!("{name}"); // ERROR: name was moved
 
 // FIX: borrow instead of move
-let greeting = format!("Hello, {}", &name);
+let greeting = format!("{name}, hello");
 println!("{name}");
 
 // OR FIX: clone when ownership transfer is needed both places
-let greeting = format!("Hello, {}", name.clone());
+let greeting = name.clone() + ", hello";
 println!("{name}");
 ```
 
@@ -268,7 +265,7 @@ serde = { version = "1.0", features = ["derive"] }
 
 ## Minimal Diff Strategy
 
-**CRITICAL: Make smallest possible changes**
+Make the smallest change that fixes the error.
 
 ### DO:
 - Add type annotations where inference fails
@@ -346,19 +343,9 @@ rustup target add x86_64-unknown-linux-musl
 cargo build --target x86_64-unknown-linux-musl
 ```
 
-## Cache & Clean Fixes
+## Build Script Fixes
 
 ```bash
-# Clear build cache (last resort)
-cargo clean
-
-# Clear specific package
-cargo clean -p package-name
-
-# Rebuild with fresh dependencies
-rm -rf target/
-cargo build
-
 # Force rebuild of build scripts
 cargo build -vv  # verbose to see build script output
 ```
