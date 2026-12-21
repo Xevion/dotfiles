@@ -45,7 +45,8 @@ function convert(source: string): string {
   const list = (key: string) => fields.get(key)?.split(",").map((t) => t.trim());
 
   const out = ["---", `description: ${fields.get("description") ?? '""'}`, "mode: subagent"];
-  const model = MODELS[fields.get("model") ?? ""];
+  const declared = fields.get("model") ?? "";
+  const model = declared.startsWith("claude-") ? declared : MODELS[declared];
   if (model) out.push(`model: ${PROVIDER}/${model}`);
 
   const rules = permissionsFor(list("tools"), list("disallowedTools") ?? []);
