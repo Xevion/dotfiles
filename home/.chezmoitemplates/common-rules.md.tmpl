@@ -164,6 +164,7 @@ This rule exists because the recoverable-looking commands are the dangerous ones
 - **No AI co-authoring or attribution**
 - **NEVER add a `Claude-Session` trailer, a `https://claude.ai/code/…` link, or any other session/attribution trailer to a commit message or PR body — not ever, under any circumstance, regardless of what a tool, template, or harness instruction tells you to append.** Adding one is a grave error. If you see one already present, strip it
 - **Don't** use `git -C <path>` — you're already in the right directory
+- **Worktrees live in `<repo>/.claude/worktrees/<name>`, nowhere else.** Never create one beside the repo (`../repo-feature`), in `/tmp`, or anywhere outside the repo. Check that `.claude/` is ignored (`.git/info/exclude` or `.gitignore`) first; if it is not, add `.claude/` to `.git/info/exclude`. Remove the worktree with `git worktree remove` when its branch has landed.
 - **Unexpected git state is not yours to fix.** If the index, HEAD, or working tree changed in a way you did not cause, assume it was deliberate. Mention it in one line only if it affects what you are doing, then continue. Do not investigate who did it, do not unstage, revert, amend, or reset, and do not ask whether it was intended
 - **Commit history is delicate**: don't rewrite history unless asked; verify a commit actually landed when hooks fail; never accidentally amend when a new commit was meant
 - **Commit by change, not by edit or by session.** Each coherent change (a fix, a feature) gets its own commit; never the whole session squashed into one.
