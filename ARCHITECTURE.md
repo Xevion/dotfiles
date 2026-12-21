@@ -188,7 +188,7 @@ Hooks are TypeScript scripts run by Bun before chezmoi applies changes:
 | `run_onchange_after_install-fonts.sh.tmpl` | Font list changes | Install Nerd Fonts |
 | `run_onchange_before_setup-wsl-gpg.sh.tmpl` | GPG setup script changes | Symlink Windows GPG into WSL |
 | `run_onchange_before_setup-intellij-keymaps.ts.tmpl` | Keymap files change | Symlink JetBrains keymaps |
-| `run_onchange_after_compile-bun-binaries.sh.tmpl` | Any `src/*.ts` listed in it changes | Compile every Bun binary to its deploy path |
+| `run_onchange_after_compile-bun-binaries.sh.tmpl` | Any `.ts` file under `src/`, `package.json` or `bun.lock` changes | Compile every Bun binary to its deploy path |
 | `run_onchange_after_build-guard.sh.tmpl` | `~/projects/guard` crate changes | Build the `guard` hook; skips when that repo is not cloned |
 | `run_onchange_after_build-screen-pick.sh.tmpl` | Any non-test file in `src/screen-pick` changes | Build `screen-pick` into `~/.local/bin`; skips without `go` |
 | `run_onchange_after_compile-git-revival.sh.tmpl` | Private CLI source changes | Build `git-revival` when the repo is cloned |
@@ -210,11 +210,9 @@ The Firefox files are copied, not symlinked: Firefox's sandboxed content process
 can read the install dir but not `$HOME`, and the actor modules load in content.
 `userContent.css` is the exception: it goes into the profile, whose directory name differs per machine, so the scripts glob for it. Adding a file under `firefox/` needs a hash line and a copy line in both scripts.
 
-Adding a Bun binary means adding an entry to the `BINARIES` array in that script
-**and** a matching `include` hash line at the top; without the hash line the
-script never re-runs when that source changes. The same goes for every module a
-binary imports: `claude-usage.ts` pulls in everything under `src/claude-usage/`, and
-each of those files has its own hash line, as do `package.json` and `bun.lock`.
+Adding a Bun binary means adding an entry to the `BINARIES` array in that script.
+Its hash lines come from a glob over every `.ts` file under `src/`, plus `package.json`
+and `bun.lock`, so a new binary or module re-runs the script without a line of its own.
 
 `claude-usage` is the usage display (`ctrl+alt+c` in kitty), a Claude Code hook and a
 history report. `src/claude-usage.ts` is only the command line; the rest is in

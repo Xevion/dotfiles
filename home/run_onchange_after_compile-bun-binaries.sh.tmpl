@@ -1,31 +1,8 @@
 {{ if eq .chezmoi.os "linux" -}}
 #!/bin/bash
-# hash: {{ include "../src/claude-usage.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/api.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/auth.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/client.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/commands/history.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/commands/hook.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/commands/ingest.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/commands/overlay.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/commands/show.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/cycle.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/estimate.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/history.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/options.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/pace.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/panel.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/picture.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/refresh.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/rows.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/screen.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/sources.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/store.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/table.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/theme.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/view.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/web.ts" | sha256sum }}
-# hash: {{ include "../src/claude-usage/windows.ts" | sha256sum }}
+{{ range glob (joinPath .chezmoi.sourceDir "../src/**/*.ts") -}}
+# hash: {{ include . | sha256sum }}
+{{ end -}}
 # hash: {{ include "../package.json" | sha256sum }}
 # hash: {{ include "../bun.lock" | sha256sum }}
 set -euo pipefail
@@ -33,8 +10,8 @@ set -euo pipefail
 # Sources live outside the chezmoi root, so only the compiled binaries deploy.
 REPO="{{ .chezmoi.sourceDir }}/.."
 
-# <src basename>:<deploy path>. Every entry and every module it imports needs a
-# hash line above, or the script will not re-run when that source changes.
+# <src basename>:<deploy path>. The glob above hashes every .ts under src/, so
+# a new entry or module re-runs this script without a line of its own.
 BINARIES=(
   "claude-usage:{{ .chezmoi.homeDir }}/.local/bin/claude-usage"
 )
