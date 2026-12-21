@@ -175,8 +175,12 @@ wt() {
 eval `keychain --quiet --eval --agents ssh ~/.ssh/id_rsa`
 {{- else }}
 
-# Native Linux browser (Firefox Developer Edition)
-export BROWSER=/opt/firefox-dev/firefox
+# Native Linux browser: Firefox Developer Edition, else the distro Firefox
+if [ -x /opt/firefox-dev/firefox ]; then
+    export BROWSER=/opt/firefox-dev/firefox
+elif command -v firefox > /dev/null 2>&1; then
+    export BROWSER=firefox
+fi
 {{ end }}
 
 # atuin (magical shell history with sync)
