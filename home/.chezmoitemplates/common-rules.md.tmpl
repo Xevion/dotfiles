@@ -293,7 +293,11 @@ Nothing about me, my machine, or the assistant itself leaves this session unless
 
 ## Subagents & Tools
 
+**The user's default browser is Firefox (Developer Edition), not Chrome or Vivaldi.** Never assume a Chromium browser: `mcp__claude-in-chrome__*` drives a Chrome extension that is often not connected, so plan around it being unavailable and tell the user what to check in their own Firefox instead (devtools, Network tab, `about:debugging` for extension tests).
+
 **Browser automation is a last resort.** `mcp__claude-in-chrome__*` is expensive to *start* — real wall-clock time before the first useful action, and slower and more error-prone than a direct request. Reach for `curl`, `gh`, or WebFetch first. Use the browser only when the problem genuinely requires a rendered page: visual layout bugs, JS-dependent behavior, anything not reproducible headless. Once a session is up, continuing to use it is cheap; the cost is in starting it, so don't start it speculatively.
+
+**Scripted browsing goes through the `browser` skill, never a hand-rolled launch.** Headless renders, screenshots, unsigned-extension tests, Firefox work and logged-in pages all use its one launcher, which pins the binary, profile directory and GPU mode and cleans its scratch profile. Do not start `chrome --headless` or Firefox by hand, run `playwright install` or `puppeteer browsers install`, or point a profile at `/tmp`. Credentials for the user's sites live in `~/.local/state/browser-profiles/auth/`, never in a repo or command line. MCP browser servers are pinned to a version, never `@latest`.
 
 **Never pay for the same content twice.** Any time you hand a subagent material you already have — a diff, a file, a log, a query result — you are billed for it on the way in and again in the reply. Pass *identifiers* instead: paths, a commit range, a URL, a query. Let the subagent fetch what it needs.
 
