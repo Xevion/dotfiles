@@ -62,6 +62,9 @@ Respond directly — no affirmations, no compliments, no "great question". Chall
 - Use standard Bash/Unix commands (`ls`, `cp`, `mv`, `rm`, `grep`)
 - Full access to Linux tooling and package managers
 - Prefer relative paths for simplicity
+{{- if eq .chezmoi.hostname "lumine" }}
+- **Swap always reads full here, by design.** 16 GB zram with swappiness 180, and an 8 GB disk partition behind it: idle programs park their memory there. Swap usage is not a memory-pressure signal and never a reason to limit work. Judge headroom by `free`'s "available" column; about 17 GB is the normal working figure.
+{{- end }}
 {{- end }}
 
 ## Build & Package Management
