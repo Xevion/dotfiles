@@ -320,6 +320,67 @@ tool("gh", {
   ],
 });
 
+// Owned by the guard hook in Claude Code. A settings ask forces a prompt
+// whatever a hook returns, so these families are left to guard's per-form
+// verdicts there: safe forms allow, forms that lose work with a safe
+// alternative block, and the rest go to the auto-mode classifier. OpenCode
+// has no classifier and ignores guard's allows, so it keeps the rules above.
+const guardOwned = new Set<string>([
+  ...subs("git", [
+    "checkout",
+    "revert",
+    "pull",
+    "merge",
+    "stash",
+    "stash drop",
+    "push --force",
+    "push -f",
+    "push --force-with-lease",
+    "push * --force",
+    "push * -f",
+    "push *+",
+    "push --mirror",
+    "push * --mirror",
+    "push --prune",
+    "push * --prune",
+    "push -d",
+    "push * -d",
+    "push * --delete",
+    "push --delete",
+    "push origin --delete",
+    "push origin :",
+    "push origin *:refs/heads/*",
+    "reset --hard",
+    "branch",
+    "branch -D",
+    "clean -fd",
+    "clean -f",
+    "filter-branch",
+  ]),
+  ...subs("gh", ["api", "pr close", "issue close", "repo archive", "secret delete", "release delete"]),
+]);
+
+// What guard does not vouch for in an owned family, allowed outright in
+// Claude Code: the read-only and rename branch forms. `-d` stays out because
+// `-d -f` is the same force delete as `-D`.
+const claudeOnlyAllow = subs("git branch", [
+  "--list",
+  "-l",
+  "-a",
+  "-r",
+  "-v",
+  "-vv",
+  "--show-current",
+  "--contains",
+  "--merged",
+  "--no-merged",
+  "-m",
+  "--move",
+  "-u",
+  "--set-upstream-to",
+  "--unset-upstream",
+]);
+
 // Docker
 tool("docker", {
   allow: [
@@ -838,12 +899,17 @@ function formatClaude(): object {
     allow: [...claudeExtras.allow] as string[],
     deny: [...claudeExtras.deny] as string[],
     ask: [...claudeExtras.ask] as string[],
-    defaultMode: "default",
+    defaultMode: "auto",
   };
 
   // ":*" is prefix shorthand only in a pattern with no other "*", so a
   // pattern that already has wildcards gets a plain trailing "*" instead.
-  for (const e of entries) {
+  const owned = (e: Entry) => guardOwned.has(e.pattern);
+  const claudeEntries = [
+    ...entries.filter((e) => !owned(e)),
+    ...claudeOnlyAllow.map((pattern): Entry => ({ pattern, level: "allow" })),
+  ];
+  for (const e of claudeEntries) {
     const rule = !e.pattern.includes("*")
       ? `${e.pattern}:*`
       : e.pattern.endsWith("*") ? e.pattern : `${e.pattern}*`;
