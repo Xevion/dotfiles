@@ -1,6 +1,5 @@
 {{ if eq .chezmoi.os "linux" -}}
 #!/bin/bash
-# hash: {{ include "../src/banner-comment-lint.ts" | sha256sum }}
 # hash: {{ include "../src/claude-usage.ts" | sha256sum }}
 set -euo pipefail
 
@@ -10,7 +9,6 @@ REPO="{{ .chezmoi.sourceDir }}/.."
 # <src basename>:<deploy path>. Add a hash line above for every entry, or the
 # script will not re-run when that source changes.
 BINARIES=(
-  "banner-comment-lint:{{ .chezmoi.homeDir }}/.claude/hooks/banner-comment-lint"
   "claude-usage:{{ .chezmoi.homeDir }}/.local/bin/claude-usage"
 )
 

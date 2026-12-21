@@ -38,8 +38,8 @@ chezmoi/
 │   ├── AppData/                   # Windows-only: %APPDATA% targets
 │   └── Documents/                 # Windows-only: ~/Documents/ targets
 ├── src/                           # Sources for compiled binaries (outside
-│   ├── banner-comment-lint.ts     #   .chezmoiroot, so only the built binary
-│   ├── claude-usage.ts            #   is deployed)
+│   ├── claude-usage.ts            #   .chezmoiroot, so only the built binary
+│   │                              #   is deployed)
 │   └── screen-pick/               # Go module: kitty's path/URL picker
 ├── firefox/                       # Firefox Dev Edition install-dir config (policies,
 │                                  #   autoconfig, actor modules); copied by a run script
