@@ -19,7 +19,7 @@ Never run `google-chrome --headless`, `playwright install`, `puppeteer browsers 
 
 ## Launcher
 
-`~/.claude/skills/browser/launch.ts`, run with Bun. Dependencies (`puppeteer-core`) install with `bun install` in that directory; `node_modules` is not part of the chezmoi source.
+`~/.claude/skills/browser/launch.ts`, run with Bun. Dependencies (`puppeteer-core`) are installed there by `chezmoi apply` whenever the skill's `package.json` or `bun.lock` changes; `node_modules` is not part of the chezmoi source. If an import fails, run `bun install` in that directory.
 
 ```sh
 bun ~/.claude/skills/browser/launch.ts shot <url> <out.png> \

@@ -189,6 +189,7 @@ Hooks are TypeScript scripts run by Bun before chezmoi applies changes:
 | `run_onchange_before_setup-wsl-gpg.sh.tmpl` | GPG setup script changes | Symlink Windows GPG into WSL |
 | `run_onchange_before_setup-intellij-keymaps.ts.tmpl` | Keymap files change | Symlink JetBrains keymaps |
 | `run_onchange_after_compile-bun-binaries.sh.tmpl` | Any `.ts` file under `src/`, `package.json` or `bun.lock` changes | Compile every Bun binary to its deploy path |
+| `run_onchange_after_install-browser-skill-deps.sh.tmpl` | The browser skill's `package.json` or `bun.lock` changes | `bun install` in `~/.claude/skills/browser`; skips without `bun` |
 | `run_onchange_after_build-guard.sh.tmpl` | `~/projects/guard` crate changes | Build the `guard` hook; skips when that repo is not cloned |
 | `run_onchange_after_build-screen-pick.sh.tmpl` | Any non-test file in `src/screen-pick` changes | Build `screen-pick` into `~/.local/bin`; skips without `go` |
 | `run_onchange_after_compile-git-revival.sh.tmpl` | Private CLI source changes | Build `git-revival` when the repo is cloned |

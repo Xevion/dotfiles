@@ -1,0 +1,14 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/bin/bash
+# Installs the browser skill's dependencies beside its launcher.
+# package.json hash: {{ include "dot_claude/skills/browser/package.json" | sha256sum }}
+# bun.lock hash: {{ include "dot_claude/skills/browser/bun.lock" | sha256sum }}
+set -euo pipefail
+
+if ! command -v bun &>/dev/null; then
+  echo "[browser-skill] bun not found, skipping dependency install"
+  exit 0
+fi
+
+bun install --cwd "{{ .chezmoi.homeDir }}/.claude/skills/browser" --frozen-lockfile
+{{ end -}}
