@@ -35,6 +35,7 @@ export interface Store {
   /** How far a source was read, or null when it never was. */
   mark(key: string): number | null;
   setMark(key: string, value: number): void;
+  clearMark(key: string): void;
   usageRows(since?: number): UsageRow[];
   /** Append a raw API response, or extend the previous row when the body is unchanged. */
   recordSnapshot(source: string, body: string, ts: number): void;
@@ -103,9 +104,10 @@ function readCompleteLines(path: string, offset: number): { text: string; next: 
 export function openStore(path: string): Store {
   mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
+  // First, so that switching the journal mode waits for other writers too.
+  db.run('pragma busy_timeout = 2000');
   db.run('pragma journal_mode = wal');
   db.run('pragma synchronous = normal');
-  db.run('pragma busy_timeout = 2000');
   db.run(SCHEMA);
 
   const getCursor = db.query<{ offset: number }, [string]>('select offset from cursor where path = ?');
@@ -175,16 +177,20 @@ export function openStore(path: string): Store {
       const offset = getCursor.get(path)?.offset ?? 0;
       const { text, next } = readCompleteLines(path, offset);
       if (next === offset) return 0;
-      return ingest(path, text, next);
+      // Immediate, because a read that turns into a write fails at once instead of waiting.
+      return ingest.immediate(path, text, next);
     },
     ingestLines(lines) {
-      return ingestLines(lines);
+      return ingestLines.immediate(lines);
     },
     mark(key) {
       return getCursor.get(key)?.offset ?? null;
     },
     setMark(key, value) {
       setCursor.run(key, value);
+    },
+    clearMark(key) {
+      db.run('delete from cursor where path = ?', [key]);
     },
     usageRows(since = 0) {
       return db
