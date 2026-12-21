@@ -15,6 +15,7 @@ chezmoi/
 │   │   ├── common-rules.md.tmpl   # Shared AI assistant rules (Claude Code + OpenCode)
 │   │   ├── common-rules-minimal.md.tmpl  # Reduced ruleset for Gemini
 │   │   ├── banner.tmpl            # "Managed by chezmoi" notice
+│   │   ├── claude-aliases.tmpl    # Claude Code alias matrix (fish abbr + bash alias)
 │   │   ├── nushell/               # Shared Nushell config partials
 │   │   └── scripts/               # Shared shell script partials
 │   ├── .managed/                  # Config files managed as symlink targets

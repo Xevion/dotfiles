@@ -1,0 +1,27 @@
+{{- /* Claude Code aliases; the argument is a printf format taking a name and a command. */ -}}
+{{- $f := . -}}
+{{- $models := list
+  (dict "key" "o" "cope" ""  "id" "opus"   "pin" "claude-opus-5-5")
+  (dict "key" "s" "cope" "s" "id" "sonnet" "pin" "claude-sonnet-5-5")
+  (dict "key" "h" "cope" "h" "id" "haiku")
+  (dict "key" "f" "cope" "f" "id" "fable"  "effort" "medium") -}}
+{{- $efforts := list (list "l" "low") (list "m" "medium") (list "h" "high") (list "x" "max") -}}
+{{- printf $f "cl" "claude" -}}
+{{- /* "clh" is Haiku, so high effort without a model is "clhi". */ -}}
+{{- range list (list "l" "low") (list "m" "medium") (list "hi" "high") (list "x" "max") -}}
+  {{- printf $f (print "cl" (index . 0)) (print "claude --effort " (index . 1)) -}}
+{{- end -}}
+{{- range $m := $models -}}
+  {{- $versions := list (list "" $m.id) -}}
+  {{- with get $m "pin" }}{{ $versions = append $versions (list "55" .) }}{{ end -}}
+  {{- range $v := $versions -}}
+    {{- $cmd := print "claude --model " (index $v 1) -}}
+    {{- $base := $cmd -}}
+    {{- with get $m "effort" }}{{ $base = print $cmd " --effort " . }}{{ end -}}
+    {{- printf $f (print "cope" $m.cope (index $v 0)) $base -}}
+    {{- printf $f (print "cl" $m.key (index $v 0)) $base -}}
+    {{- range $e := $efforts -}}
+      {{- printf $f (print "cl" $m.key (index $e 0) (index $v 0)) (print $cmd " --effort " (index $e 1)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
