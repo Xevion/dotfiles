@@ -1,0 +1,17 @@
+{{ if and (eq .chezmoi.os "linux") (not .wsl) -}}
+#!/bin/bash
+# Installs the Flathub mpv and points it at the shared ~/.config/mpv.
+# The distro mpv is too old for current scripts; ~/.local/bin/mpv shadows it.
+#
+# Bump to re-run: v1
+
+set -eu
+
+if ! command -v flatpak &> /dev/null; then
+    echo "chezmoi: flatpak not found, skipping mpv setup"
+    exit 0
+fi
+
+flatpak install --user -y flathub io.mpv.Mpv
+flatpak override --user --filesystem=xdg-config/mpv --env=MPV_HOME="$HOME/.config/mpv" io.mpv.Mpv
+{{ end -}}

@@ -19,3 +19,28 @@
     refreshPeriod = "168h"
     [".tmux/plugins/tpm".pull]
         args = ["--ff-only"]
+
+[".config/mpv/scripts/uosc"]
+    type = "archive"
+    url = "https://github.com/tomasklaen/uosc/releases/download/5.13.0/uosc.zip"
+    stripComponents = 2
+    include = ["scripts/uosc/**"]
+    exclude = ["**/ziggy-darwin", "**/ziggy-windows.exe"]
+
+[".config/mpv/fonts"]
+    type = "archive"
+    url = "https://github.com/tomasklaen/uosc/releases/download/5.13.0/uosc.zip"
+    stripComponents = 1
+    include = ["fonts/**"]
+
+[".config/mpv/scripts/thumbfast.lua"]
+    type = "file"
+    url = "https://raw.githubusercontent.com/po5/thumbfast/330d25ff55c749046051370a2afe5cd045e8f9fe/thumbfast.lua"
+
+[".config/mpv/scripts/memo.lua"]
+    type = "file"
+    url = "https://raw.githubusercontent.com/po5/memo/e0624611438b2e19ef4b7e24f53461c9d0304b07/memo.lua"
+
+[".config/mpv/scripts/autoload.lua"]
+    type = "file"
+    url = "https://raw.githubusercontent.com/mpv-player/mpv/v0.42.0/TOOLS/lua/autoload.lua"
