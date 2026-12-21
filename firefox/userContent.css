@@ -1,0 +1,12 @@
+/* Firefox lists its bundled Twemoji Mozilla before Noto Color Emoji in Linear's emoji font stack, and that font draws blank on this setup. */
+@-moz-document domain("linear.app") {
+  * {
+    --font-emoji: "Noto Color Emoji" !important;
+    --sx-13sdql6: "Noto Color Emoji" !important;
+  }
+
+  [data-type="emoji"],
+  .emoji:not(.custom-emoji) {
+    font-family: "Noto Color Emoji" !important;
+  }
+}

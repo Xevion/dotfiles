@@ -1,5 +1,6 @@
 {{ if eq .chezmoi.os "windows" -}}
-# Copies policies and autoconfig into the Firefox Developer Edition install dir.
+# Copies policies and autoconfig into the Firefox Developer Edition install dir, and
+# userContent.css into its profiles.
 # Program Files needs an elevated shell; without one this warns and exits cleanly.
 #
 # policies.json hash: {{ include "../firefox/policies.json" | sha256sum }}
@@ -7,6 +8,7 @@
 # mozilla.cfg hash: {{ include "../firefox/mozilla.cfg" | sha256sum }}
 # WheelTabChild hash: {{ include "../firefox/autoconfig/WheelTabChild.sys.mjs" | sha256sum }}
 # WheelTabParent hash: {{ include "../firefox/autoconfig/WheelTabParent.sys.mjs" | sha256sum }}
+# userContent.css hash: {{ include "../firefox/userContent.css" | sha256sum }}
 
 $ErrorActionPreference = "Stop"
 
@@ -35,6 +37,16 @@ try {
 } catch [System.UnauthorizedAccessException] {
     Write-Warning "chezmoi: no write access to $Dest; rerun 'chezmoi apply' from an elevated shell"
     exit 0
+}
+
+# Profiles are named per machine; the Developer Edition ones end in .dev-edition-default.
+$Profiles = Join-Path $env:APPDATA "Mozilla\Firefox\Profiles"
+if (Test-Path $Profiles) {
+    Get-ChildItem -Directory -Path $Profiles -Filter "*.dev-edition-default" | ForEach-Object {
+        $chrome = Join-Path $_.FullName "chrome"
+        New-Item -ItemType Directory -Force -Path $chrome | Out-Null
+        Copy-Item -Force (Join-Path $Src "userContent.css") (Join-Path $chrome "userContent.css")
+    }
 }
 
 Write-Host "chezmoi: Firefox config deployed to $Dest (takes effect on next Firefox restart)"

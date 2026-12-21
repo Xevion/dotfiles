@@ -1,6 +1,7 @@
 {{ if eq .chezmoi.os "linux" -}}
 #!/bin/bash
-# Copies policies and autoconfig into the Firefox Developer Edition install dir.
+# Copies policies and autoconfig into the Firefox Developer Edition install dir,
+# and userContent.css into its profiles.
 # Copies, not symlinks: content processes are sandboxed away from $HOME but can read the install dir.
 #
 # policies.json hash: {{ include "../firefox/policies.json" | sha256sum }}
@@ -8,6 +9,7 @@
 # mozilla.cfg hash: {{ include "../firefox/mozilla.cfg" | sha256sum }}
 # WheelTabChild hash: {{ include "../firefox/autoconfig/WheelTabChild.sys.mjs" | sha256sum }}
 # WheelTabParent hash: {{ include "../firefox/autoconfig/WheelTabParent.sys.mjs" | sha256sum }}
+# userContent.css hash: {{ include "../firefox/userContent.css" | sha256sum }}
 
 set -eu
 
@@ -23,6 +25,12 @@ install -D -m 644 "$SRC/policies.json" "$DEST/distribution/policies.json"
 install -D -m 644 "$SRC/autoconfig.js" "$DEST/defaults/pref/autoconfig.js"
 install -D -m 644 "$SRC/mozilla.cfg" "$DEST/mozilla.cfg"
 install -D -m 644 -t "$DEST/autoconfig" "$SRC"/autoconfig/*.sys.mjs
+
+# Profiles are named per machine; the Developer Edition ones end in .dev-edition-default.
+for profile in "$HOME"/.mozilla/firefox/*.dev-edition-default; do
+    [ -d "$profile" ] || continue
+    install -D -m 644 "$SRC/userContent.css" "$profile/chrome/userContent.css"
+done
 
 echo "chezmoi: Firefox config deployed to $DEST (takes effect on next Firefox restart)"
 {{ end -}}

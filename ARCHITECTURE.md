@@ -194,7 +194,7 @@ Hooks are TypeScript scripts run by Bun before chezmoi applies changes:
 | `run_onchange_after_build-linear-proxy.sh.tmpl` | `~/projects/linear-local` crate changes | Build `linear-proxy` into `~/.local/bin`; skips when that repo is not cloned |
 | `run_onchange_after_setup-linear-proxy-service.sh.tmpl` | The crate or `linear-proxy.service` changes | Enable and restart the `linear-proxy` user service; skips without a user systemd session |
 | `run_onchange_after_setup-mpv-flatpak.sh.tmpl` | Script changes (bump its `v` line to re-run) | Install the Flathub mpv and point it at the shared `~/.config/mpv` (`MPV_HOME`); `~/.local/bin/mpv` shadows the older distro mpv. uosc, thumbfast, memo and autoload are pinned in `.chezmoiexternal.toml` |
-| `run_onchange_after_deploy-firefox.{sh,ps1}.tmpl` | Any file in `firefox/` changes | Copy `policies.json`, autoconfig and actor modules into the Firefox Developer Edition install dir (`/opt/firefox-dev`, or Program Files from an elevated shell) |
+| `run_onchange_after_deploy-firefox.{sh,ps1}.tmpl` | Any file in `firefox/` changes | Copy `policies.json`, autoconfig and actor modules into the Firefox Developer Edition install dir (`/opt/firefox-dev`, or Program Files from an elevated shell), and `userContent.css` into each `*.dev-edition-default` profile's `chrome/` |
 
 `linear-proxy` is a local daemon (`127.0.0.1:7421`) that mirrors the official Linear MCP
 server and completes the issue creates that server refuses over the free-plan cap. Claude's
@@ -207,7 +207,7 @@ login is `linear-proxy login`, run once by hand; it is not managed here.
 
 The Firefox files are copied, not symlinked: Firefox's sandboxed content processes
 can read the install dir but not `$HOME`, and the actor modules load in content.
-Adding a file under `firefox/` needs a hash line and a copy line in both scripts.
+`userContent.css` is the exception: it goes into the profile, whose directory name differs per machine, so the scripts glob for it. Adding a file under `firefox/` needs a hash line and a copy line in both scripts.
 
 Adding a Bun binary means adding an entry to the `BINARIES` array in that script
 **and** a matching `include` hash line at the top; without the hash line the
