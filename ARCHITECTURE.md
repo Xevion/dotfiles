@@ -40,6 +40,7 @@ chezmoi/
 ├── src/                           # Sources for compiled binaries (outside
 │   ├── claude-usage.ts            #   .chezmoiroot, so only the built binary
 │   │                              #   is deployed)
+│   ├── claude-usage/              # Modules of claude-usage
 │   └── screen-pick/               # Go module: kitty's path/URL picker
 ├── firefox/                       # Firefox Dev Edition install-dir config (policies,
 │                                  #   autoconfig, actor modules); copied by a run script
@@ -211,7 +212,47 @@ can read the install dir but not `$HOME`, and the actor modules load in content.
 
 Adding a Bun binary means adding an entry to the `BINARIES` array in that script
 **and** a matching `include` hash line at the top; without the hash line the
-script never re-runs when that source changes.
+script never re-runs when that source changes. The same goes for every module a
+binary imports: `claude-usage.ts` pulls in everything under `src/claude-usage/`, and
+each of those files has its own hash line, as do `package.json` and `bun.lock`.
+
+`claude-usage` is the usage display (`ctrl+alt+c` in kitty), a Claude Code hook and a
+history report. `src/claude-usage.ts` is only the command line; the rest is in
+`src/claude-usage/`: `commands/` (one file per subcommand), `store.ts` (the event log),
+`sources.ts` (transcripts, archives and readings other programs left on disk),
+`estimate.ts` and `pace.ts` (the arithmetic, no I/O), `picture.ts` (what the log says
+about the current week), `view.ts`, `rows.ts`, `table.ts` and `panel.ts` (rendering),
+`chart.ts`, `chartview.ts`, `graphics.ts` and `octants.ts` (the chart), `api.ts`,
+`client.ts`, `refresh.ts` and `web.ts` (the two endpoints).
+
+- **Event log.** `~/.local/state/claude-usage/events.db` (SQLite, never pruned) holds
+  per-message token counts and every limit reading. `claude-usage hook` runs on `Stop`,
+  `SubagentStop` and `SessionEnd` and appends the session's messages; `claude-usage ingest`
+  backfills from the transcripts on disk and the `~/.claude/archive` tarballs.
+- **Readings.** The limits come from the OAuth usage endpoint, called with the Claude Code
+  token, the query Claude Code itself sends (which adds the limit-reset inventory) and the
+  User-Agent of the Claude Code installed here. ccstatusline already polls that endpoint
+  every three minutes while a session is open and the desktop app keeps its own samples,
+  so both files are imported as readings at no request cost.
+- **When a request is made.** Opening the display always asks, showing the stored state
+  first and replacing it when the answer arrives. The hook asks only when the token log
+  predicts the shown percentage has moved (`shouldFetch` in `pace.ts`), and stays away
+  after a 429 for as long as the endpoint asked.
+- **Estimate.** The endpoint reports one decimal. The second is predicted from tokens
+  spent since the reading, priced per model, at points-per-dollar rates fitted to the
+  logged readings; estimated values are printed with a leading `~`.
+- **claude.ai.** Promotional credit is reported only by the web endpoint, which accepts
+  only a browser session, so the display (never the hook) calls it with the cookies and
+  User-Agent of the signed-in Firefox profile. Without one that row is absent. The same
+  response carries the limits in whole percents, which the display falls back to when the
+  token endpoint answers 429 (it refuses bursts of more than a few requests a minute).
+- **Overlay.** `claude-usage overlay` reads the screen kitty pipes in, repaints it dimmed
+  and draws the table and the chart as a panel over it.
+- **Chart.** `claude-usage graph` and the overlay draw the week against the expected pace
+  (`chart.ts`). `graphics.ts` picks how from the environment: an image through the kitty
+  graphics protocol (an SVG rasterized by resvg, whose wasm file is embedded in the
+  binary), octants in kitty behind tmux, braille in other terminals, eighth blocks on
+  the Linux console or without UTF-8. `--render` overrides the choice.
 
 Binaries are built from sources **outside** `.chezmoiroot`: `src/` in this repo,
 and separate repos for `guard` and `git-revival`. Only the compiled artifact is

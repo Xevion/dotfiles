@@ -69,6 +69,23 @@ const desired: Record<string, unknown> = {
         ],
       },
     ],
+    // Appends the session's token spend to the claude-usage event log.
+    ...Object.fromEntries(
+      ["Stop", "SubagentStop", "SessionEnd"].map((event) => [
+        event,
+        [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: "~/.local/bin/claude-usage hook",
+                timeout: 10,
+              },
+            ],
+          },
+        ],
+      ]),
+    ),
     UserPromptSubmit: [
       {
         hooks: [

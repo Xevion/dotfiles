@@ -8,8 +8,8 @@ import {
   getCycleStart,
   activeHoursInPartialCycle,
   elapsedActiveHoursBetween,
-  buildDisplayWindows,
-} from "../src/claude-usage.ts";
+} from "../src/claude-usage/cycle.ts";
+import { buildDisplayWindows } from "../src/claude-usage/windows.ts";
 
 /** Helper: create a Date for a specific day/hour/minute */
 function makeDate(
