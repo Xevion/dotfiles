@@ -102,6 +102,27 @@ def transcript_title(slug, sid):
     return custom or ai or first, mtime
 
 
+def scratch_owners():
+    """Numbered scratch dir -> sessions whose transcript declares it as their scratchpad."""
+    owners = {}
+    key = b'"scratchpadDirectory":"' + ROOT.encode() + b"/s/"
+    for path in glob.glob(f"{PROJECTS}/*/*.jsonl"):
+        slug, name = path.split("/")[-2:]
+        try:
+            with open(path, "rb") as fh:
+                for line in fh:
+                    if key not in line:
+                        continue
+                    try:
+                        scratch = json.loads(line)["attachment"]["snapshot"]["scratchpadDirectory"]
+                    except (json.JSONDecodeError, KeyError, TypeError):
+                        continue
+                    owners.setdefault(os.path.dirname(scratch), set()).add((slug, name.removesuffix(".jsonl")))
+        except OSError:
+            continue
+    return owners
+
+
 def dir_sizes():
     out = subprocess.run(
         ["gdu", "-n", "-p", "-x", "--no-prefix", "--no-color", "--depth", "2", ROOT],
@@ -132,12 +153,23 @@ def main():
 
     live = live_sessions()
     tabs = kitty_tabs()
+    owners = scratch_owners()
     rows = []
     for path, size in dir_sizes().items():
         if size < args.min_mb * 1024 * 1024:
             continue
         slug, sid = path[len(ROOT) + 1:].split("/")
-        title, mtime = transcript_title(slug, sid)
+        known = True
+        if slug == "s":
+            # The number is not a session id; only a transcript can say who owns the dir.
+            found = [(*transcript_title(*o), *o) for o in owners.get(path, ())]
+            known = bool(found)
+            if found:
+                title, mtime, slug, sid = max(found, key=lambda f: (f[3] in live, f[1] or 0))
+            else:
+                title = mtime = sid = None
+        else:
+            title, mtime = transcript_title(slug, sid)
         reg = live.get(sid)
         pid = reg["pid"] if reg else None
         users = pids_using(path)
@@ -149,7 +181,7 @@ def main():
         elif users:
             state = "in-use"
         else:
-            state = "dead"
+            state = "dead" if known else "unknown"
         rows.append({
             "size": size, "state": state, "pid": pid, "busy_pids": sorted(users),
             "tab_id": tab[0] if tab else None, "tab": tab[1] if tab else None,

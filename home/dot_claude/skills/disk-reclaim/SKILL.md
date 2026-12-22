@@ -92,7 +92,7 @@ Notes for writing your own queries:
 
 ### Claude Code scratch dirs
 
-`/tmp/claude-<uid>/<cwd-slug>/<session-id>/` holds each session's scratchpad and task output, and is never cleaned. The user knows sessions by kitty tab title, not ID, so always present them that way:
+`/tmp/claude-<uid>/<cwd-slug>/<session-id>/` holds each session's task output, and `/tmp/claude-<uid>/s/<12 digits>/` (or `<session-id>/scratchpad` on older versions) its scratchpad. Neither is cleaned. The number is not a session id; the script finds the owner from the `scratchpadDirectory` each transcript records. The user knows sessions by kitty tab title, not ID, so always present them that way:
 
 ```sh
 ~/.claude/skills/disk-reclaim/claude-tmp.py --min-mb 50     # table; --json for scripting
@@ -101,6 +101,7 @@ Notes for writing your own queries:
 - `live`: a running Claude process owns it (`~/.claude/sessions/<pid>.json` maps pid to sessionId); the tab title comes from `kitty @ ls` by matching that pid.
 - `in-use`: no live session, but some process has its cwd or an open file inside. Do not delete.
 - `dead`: title from the transcript's last `custom-title`, else `ai-title` (the same text kitty showed in the tab), else the first prompt. The transcript is looked up across all project dirs because a project rename moves it but not the scratch dir.
+- `unknown`: no transcript records the numbered dir, usually because it was archived. Not proof it is unused: check `claude-archive.py list` and the contents before proposing it.
 - A live session's state column shows its registry status (`idle`, `busy`, `waiting`, `shell`). Transcripts are rewritten often, so idle hours do not reveal paused sessions; rank closing candidates by scratch size.
 - Never delete a `live` or `in-use` dir.
 
