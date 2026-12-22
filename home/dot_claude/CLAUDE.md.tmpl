@@ -63,6 +63,15 @@ task, not the agent type: a `rust-general` dispatch can be a mechanical sweep or
   tokens (the price jumps 5x), and work likely to trip safety classifiers, since haiku has no
   server-side refusal fallback.
 
+### Usage limits
+
+`claude-usage` prints the account's live limits, so never say the usage meter is unreadable. On the
+weekly line the first figure is the last server reading, `+` is the local estimate since, and `~` is
+the total to plan with. It also shows held resets, their expiry and any usage multiplier. Given a
+usage budget ("up to 8%"), record the `~` weekly figure at the start, check it again between pieces
+of work, and stop when the difference reaches the budget. `claude-usage plan` compares ways to spend
+a held reset; passing it a strategy name saves that choice, so only do that when asked.
+
 ### Caller Responsibilities
 
 1. **Write a specific prompt.** Include what you're looking for and why. Vague prompts produce
