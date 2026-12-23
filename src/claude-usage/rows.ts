@@ -15,7 +15,7 @@ export interface PaceResult {
   budgetRate: number;
   /** %/hour used on average since the period started */
   avgRate: number;
-  /** Hours left until reset (the denominator behind budgetRate) */
+  /** Hours left until the reset aimed for (the denominator behind budgetRate) */
   remainingHours: number;
 }
 
@@ -58,15 +58,22 @@ export function calculate5HourPace(utilization: number, resetTimestamp: number):
 /**
  * Pace for the 7-day period over waking hours (9 AM to 2 AM). A baseline, left by a
  * limit reset spent this week, restarts both the plan and the average from that point.
+ * A planned reset is when to be at 100 instead of the end of the period.
  */
-export function calculate7DayPace(percent: number, resetTimestamp: number, baseline: Baseline | null = null): PaceResult {
+export function calculate7DayPace(
+  percent: number,
+  resetTimestamp: number,
+  baseline: Baseline | null = null,
+  plannedResetAt: number | null = null,
+): PaceResult {
   const now = new Date();
   const resetDate = new Date(resetTimestamp * 1000);
   const periodStart = new Date(resetDate.getTime() - 7 * 24 * 3600 * 1000);
 
   const elapsed = elapsedActiveHoursBetween(baseline ? new Date(baseline.ts) : periodStart, now);
-  const remainingActive = elapsedActiveHoursBetween(now, resetDate);
-  const diff = percent - expectedPercent(periodStart, resetDate, now, baseline);
+  const target = plannedResetAt === null ? resetDate : new Date(plannedResetAt);
+  const remainingActive = elapsedActiveHoursBetween(now, target);
+  const diff = percent - expectedPercent(periodStart, target, now, baseline);
 
   return {
     diff,
@@ -159,6 +166,8 @@ export interface TableRow {
 export interface PaceRowOptions {
   /** The percent is a local estimate, not the number the server showed. */
   estimated?: boolean;
+  /** Points left at the reset are lost, so being under pace is the side to warn about. */
+  useUp?: boolean;
   today?: string;
 }
 
@@ -174,7 +183,7 @@ export function buildPaceRow(label: string, percent: number, pace: PaceResult, r
     label,
     expectedStr: expectedPct.toFixed(2) + '%',
     deltaStr: signedDelta,
-    deltaColor: getDiffColor(pace.diff),
+    deltaColor: getDiffColor(opts.useUp ? -pace.diff : pace.diff),
     currentStr: (opts.estimated ? '~' : '') + percent.toFixed(2) + '%',
     currentColor: getColorForPercentage(percent),
     hasEquation: true,
@@ -199,6 +208,7 @@ export interface WindowState {
   percent: number;
   /** Where an even pace would stand; null for a limit of unknown length. */
   pace: number | null;
+  paceColor: string;
   /** "Mon 10:00 AM, in 6d 19h", or empty when unknown. */
   reset: string;
   today: string;
@@ -213,6 +223,7 @@ export function windowState(w: DisplayWindow, picture: Picture | null): WindowSt
     name: w.scope === 'weekly' ? 'Weekly' : w.scope === 'fable' ? 'Fable' : w.label.replace(/ \(.*\)$/, ''),
     percent: p && w.scope ? p.estimate[w.scope] : percent,
     pace: row.hasEquation ? Number.parseFloat(row.expectedStr) : null,
+    paceColor: row.deltaColor,
     reset: context ? `${context.replace(/^next /, '')}, in ${relative}` : relative,
     today: row.todayStr,
   };
@@ -228,13 +239,13 @@ export function buildWindowRow(w: DisplayWindow, picture: Picture | null = null)
     if (!p || !w.scope) return buildPaceRow(w.label, w.percent, calculate7DayPace(w.percent, w.resetTimestamp), w.resetTimestamp);
 
     const percent = p.estimate[w.scope];
-    const pace = calculate7DayPace(percent, w.resetTimestamp, p.baseline[w.scope]);
+    const pace = calculate7DayPace(percent, w.resetTimestamp, p.baseline[w.scope], p.plannedResetAt);
     let today = '';
     if (w.scope === 'weekly') {
-      const e = dailyEnvelope(p.dayStart.estimate.weekly, percent, new Date(p.dayStart.ts), new Date(p.resetAt));
+      const e = dailyEnvelope(p.dayStart.estimate.weekly, percent, new Date(p.dayStart.ts), new Date(p.plannedResetAt ?? p.resetAt));
       today = `today ${e.used.toFixed(1)} of ${e.allowance.toFixed(1)}`;
     }
-    return buildPaceRow(w.label, percent, pace, w.resetTimestamp, { estimated: true, today });
+    return buildPaceRow(w.label, percent, pace, w.resetTimestamp, { estimated: true, today, useUp: w.scope === 'weekly' && p.plannedResetAt !== null });
   }
 
   const detailStr = !w.known

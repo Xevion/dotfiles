@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { stripVTControlCharacters } from 'util';
 import { inflateSync } from 'zlib';
-import { forecastAt, framed, plotCells, plotSvg, usedAt, type Trace } from '../src/claude-usage/chart.ts';
+import { forecastAt, framed, paceAt, plotCells, plotSvg, usedAt, type Trace } from '../src/claude-usage/chart.ts';
 import { detectTier, imageEscape, straightAlpha } from '../src/claude-usage/graphics.ts';
 import { octant } from '../src/claude-usage/octants.ts';
 import { screenRows } from '../src/claude-usage/panel.ts';
@@ -42,6 +42,15 @@ describe('series', () => {
     expect(forecastAt(out, trace.now + 0.5 * DAY)).toBeCloseTo(70, 5);
     expect(forecastAt(out, trace.now + 2 * DAY)).toBe(100);
   });
+});
+
+test('the pace reaches 100 at a planned reset and starts over to the end of the week', () => {
+  const resetAt = start + 3.5 * DAY;
+  const planned = { ...trace, plan: { label: 'Hold', path: [], resetAt } };
+  expect(paceAt(planned, resetAt - 1000)).toBeCloseTo(100, 1);
+  expect(paceAt(planned, resetAt)).toBe(0);
+  expect(paceAt(planned, trace.resetAt)).toBeCloseTo(100, 6);
+  expect(paceAt(planned, start + DAY)).toBeGreaterThan(paceAt(trace, start + DAY));
 });
 
 describe('plotCells', () => {

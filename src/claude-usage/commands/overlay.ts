@@ -9,8 +9,7 @@ import { deleteEscape, detectTier } from '../graphics.ts';
 import { accepted, press, type Controls, type Effect, type Mode } from '../keys.ts';
 import { compose, moveTo, origin, panelLines, screenRows } from '../panel.ts';
 import { loadPicture, loadTrace, storedRates } from '../picture.ts';
-import { STRATEGY_LABELS } from '../plan.ts';
-import { choose, planState, savePlan, type PlanState } from '../planstate.ts';
+import { choose, planState, savePlan, withPlan, type PlanState } from '../planstate.ts';
 import { planLines } from '../planview.ts';
 import { heldLines, limitLines } from '../summary.ts';
 import { DETAIL_HEX, PALETTE } from '../theme.ts';
@@ -118,8 +117,7 @@ export async function runOverlay(): Promise<void> {
     let next: ChartBlock | null = null;
     if (trace && plotRows >= MIN_PLOT_ROWS && width() >= MIN_CHART_WIDTH) {
       const o = controls.mode === 'view' ? plans?.outcomes[savedIndex()] : highlighted();
-      const shown = o ? { ...trace, plan: { label: STRATEGY_LABELS[o.strategy], path: o.path } } : trace;
-      next = await chartBlock(shown, width(), tier, plotRows).catch(() => null);
+      next = await chartBlock(withPlan(trace, plans, o?.strategy), width(), tier, plotRows).catch(() => null);
     }
     if (mine !== latest) return;
     chart = next;
@@ -129,6 +127,8 @@ export async function runOverlay(): Promise<void> {
   const loadPlans = (picture = store && loadPicture(store, Date.now(), storedRates(store) ?? DEFAULT_RATES)) => {
     if (!store) return;
     const before = highlighted()?.strategy;
+    // Saving or clearing a plan moves the pace the limits are drawn against.
+    if (frame) frame = { ...frame, picture };
     plans = planState(store, picture, Date.now());
     if (!plans) controls = { ...controls, mode: 'view' };
     // Opening the menu starts on the saved plan, or the suggested one.

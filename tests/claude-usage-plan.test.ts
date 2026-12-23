@@ -223,6 +223,14 @@ describe('saved plan and reminders', () => {
     expect(planState(store, picture(NOW + 2 * HOUR), NOW + 2 * HOUR)).toBeNull();
   });
 
+  test('only a plan that holds the full reset moves what the pace aims for', () => {
+    expect(picture(NOW)!.plannedResetAt).toBeNull();
+    choose(store, planState(store, picture(NOW), NOW)!, 'hold', '', NOW);
+    expect(picture(NOW)!.plannedResetAt).toBe(HOLD_TARGET);
+    choose(store, planState(store, picture(NOW), NOW)!, 'skip', '', NOW + 1);
+    expect(picture(NOW)!.plannedResetAt).toBeNull();
+  });
+
   test('clearing leaves the choices with none saved', () => {
     choose(store, planState(store, picture(NOW), NOW)!, 'skip', '', NOW);
     savePlan(store, null, NOW + 1);

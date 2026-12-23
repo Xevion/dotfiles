@@ -1,12 +1,15 @@
 /** The plan for the held resets: what is saved in the log, and the choices as they stand. */
 
+import type { Trace } from './chart.ts';
 import type { Picture } from './picture.ts';
 import {
   availableStrategies,
   fableSchedule,
+  plannedReset,
   recommend,
   simulate,
   STRATEGIES,
+  STRATEGY_LABELS,
   type FableSchedule,
   type Outcome,
   type PlanInput,
@@ -89,6 +92,14 @@ export function planState(store: Store, picture: Picture | null, now: number): P
         ? fableSchedule(fable.left, fable.expiresAt, picture.resetAt, promoAt(now)?.to ?? now, picture.typical.fable)
         : null,
   };
+}
+
+/** The trace with the rest of the week, and the pace to hold, as `strategy` has them. */
+export function withPlan(trace: Trace, state: PlanState | null, strategy: Strategy | undefined): Trace {
+  const o = state?.outcomes.find(x => x.strategy === strategy);
+  if (!state || !o) return trace;
+  const { full, resetAt } = state.input;
+  return { ...trace, plan: { label: STRATEGY_LABELS[o.strategy], path: o.path, resetAt: plannedReset(o.strategy, full, resetAt) } };
 }
 
 /** Saves a choice for the resets held now. Keeping the strategy keeps when it was chosen. */

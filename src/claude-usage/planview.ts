@@ -10,7 +10,7 @@ const label = chalk.hex(LABEL_HEX);
 const accent = chalk.hex('#E8D4A2');
 const dim = chalk.hex(DETAIL_HEX);
 
-const clock = (ts: number) => new Date(ts).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+export const clock = (ts: number) => new Date(ts).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const day = (ts: number) => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 const MIN_LOCKED_HOURS = 1;

@@ -75,6 +75,11 @@ export function holdUntil(full: FullReset, resetAt: number): number {
   return Math.min(full.expiresAt ?? resetAt, resetAt) - HOLD_MARGIN_MS;
 }
 
+/** When a plan has the weekly limit used up and reset, or null when it runs to the end of the week. */
+export function plannedReset(strategy: Strategy, full: FullReset | null, resetAt: number): number | null {
+  return full && (strategy === 'hold' || strategy === 'fable-first') ? holdUntil(full, resetAt) : null;
+}
+
 /** The strategies that mean something for what is held. */
 export function availableStrategies(full: FullReset | null, fableResets: number): Strategy[] {
   return STRATEGIES.filter(s => (s === 'hold' || s === 'now' ? full !== null : s === 'fable-first' ? fableResets > 0 : full !== null || fableResets > 0));

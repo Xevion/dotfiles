@@ -15,9 +15,11 @@ import {
   type Spend,
 } from './estimate.ts';
 import { forecast, type Baseline } from './pace.ts';
-import { FABLE_SHARE_OF_WEEKLY, type Demand } from './plan.ts';
+import { FABLE_SHARE_OF_WEEKLY, plannedReset, type Demand } from './plan.ts';
+import { savedPlan, storedGrants } from './planstate.ts';
 import { limitHoursBetween, usageWeight } from './promo.ts';
 import type { Reading, Store, UsageRow } from './store.ts';
+import { heldResets } from './web.ts';
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -28,6 +30,8 @@ const DEMAND_MIN_HOURS = 8;
 export interface Picture {
   weekStart: number;
   resetAt: number;
+  /** When the saved plan resets the limits, which is then what to use them up by. */
+  plannedResetAt: number | null;
   rates: Rates;
   estimate: Estimate;
   /** The estimate when today began: the later of the day's start, the week's, and a spent reset. */
@@ -106,6 +110,12 @@ function typicalWeek(rows: UsageRow[], rates: Rates, weekStart: number): Typical
   return { weekly: median(used.map(w => w.weekly)), fable: median(used.map(w => w.fable)) };
 }
 
+function plannedResetAt(store: Store, resetAt: number, now: number): number | null {
+  const grants = storedGrants(store);
+  const plan = savedPlan(store, grants, now);
+  return plan && plannedReset(plan.strategy, heldResets(grants, 'full', now), resetAt);
+}
+
 function demandOf(current: Estimate, baseline: Picture['baseline'], weekStart: number, now: number, typical: TypicalWeek | null): Demand | null {
   const from = baseline.weekly ?? { ts: weekStart, percent: 0 };
   const hours = limitHoursBetween(from.ts, now);
@@ -158,6 +168,7 @@ export function loadPicture(store: Store, now: number, rates?: Rates): Picture |
   return {
     weekStart,
     resetAt,
+    plannedResetAt: plannedResetAt(store, resetAt, now),
     rates: fitted,
     estimate: current,
     dayStart: { ts: dayTs, estimate: estimate(obs, spend, fitted, weekStart, dayTs) },

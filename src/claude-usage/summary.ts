@@ -8,7 +8,7 @@ import type { PlanState } from './planstate.ts';
 import { STRATEGY_LABELS } from './plan.ts';
 import { savedLine } from './planview.ts';
 import { windowState } from './rows.ts';
-import { DETAIL_HEX, LABEL_HEX, WARN_HEX, getColorForPercentage, getDiffColor } from './theme.ts';
+import { DETAIL_HEX, LABEL_HEX, WARN_HEX, getColorForPercentage } from './theme.ts';
 import { weeklyNotes } from './view.ts';
 import type { ExtraRow } from './web.ts';
 import { buildDisplayWindows } from './windows.ts';
@@ -60,7 +60,7 @@ export function limitLines(raw: OAuthUsageResponse, picture: Picture | null, wid
       label(s.name.slice(0, LABEL_COLS - 1).padEnd(LABEL_COLS)) +
       bar(s.percent, s.pace, barCols) +
       chalk.hex(getColorForPercentage(s.percent))(`${s.percent.toFixed(1)}%`.padStart(PERCENT_COLS)) +
-      (s.pace === null ? '' : chalk.hex(getDiffColor(s.percent - s.pace))(delta.padStart(DELTA_COLS)))
+      (s.pace === null ? '' : chalk.hex(s.paceColor)(delta.padStart(DELTA_COLS)))
     );
   });
 

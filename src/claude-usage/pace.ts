@@ -132,6 +132,32 @@ export function resetNote({ weekly, fable, resetsLeft, weeksLeft }: ResetInput):
   return `${head}, up to ${Math.round(most)} if ${pct(fableShare)} of the rest is Fable`;
 }
 
+export interface PlannedResetInput {
+  weekly: number;
+  /** Estimate minus the pace that reaches 100 at the planned reset. */
+  delta: number;
+  tolerance: number;
+  /** The percent reached by the planned reset at the current pace. */
+  landing: number;
+  /** When the limit runs out before the planned reset, already formatted; null when it does not. */
+  exhaustLabel: string | null;
+  resetLabel: string;
+  /** Whether the planned moment has passed with the reset still held. */
+  due: boolean;
+}
+
+/** One line on using the limit up before a planned reset, where falling short is the waste. */
+export function plannedResetNote(c: PlannedResetInput): { text: string; behind: boolean } {
+  if (c.weekly >= 100 || c.due) return { text: 'the planned reset is due now', behind: true };
+  if (c.exhaustLabel) return { text: `at this pace: 100% by ${c.exhaustLabel}, before the ${c.resetLabel} reset`, behind: false };
+
+  const behind = -c.delta > c.tolerance;
+  const gain = c.landing - c.weekly;
+  const effort = gain > 0 && c.landing < 100 ? `; 100% takes ${((100 - c.weekly) / gain).toFixed(1)}x this pace` : '';
+  const lead = behind ? `${(-c.delta).toFixed(1)} behind` : 'at this pace';
+  return { text: `${lead}: ${c.landing.toFixed(0)}% by the ${c.resetLabel} reset${effort}`, behind };
+}
+
 const OPUS_SHARE_WORTH_NAMING = 0.4;
 // Sonnet costs half of Opus per token.
 const SONNET_COST_OF_OPUS = 0.5;

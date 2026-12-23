@@ -4,6 +4,7 @@ import {
   dailyEnvelope,
   expectedPercent,
   forecast,
+  plannedResetNote,
   resetNote,
   shouldFetch,
   tolerance,
@@ -117,6 +118,24 @@ describe('resetNote', () => {
 
   test('with as many resets as weeks left, a smaller return is still worth naming', () => {
     expect(resetNote({ weekly: 30, fable: 24, resetsLeft: 3, weeksLeft: 2 })).toBe('now returns 12 pts (30% -> 18%), use one each week or lose it');
+  });
+});
+
+describe('plannedResetNote', () => {
+  const base = { weekly: 36, delta: -10.6, tolerance: 7, landing: 73, exhaustLabel: null, resetLabel: 'Thu 11:59 PM', due: false };
+
+  test('behind: where it lands by the reset and how much faster 100% is', () => {
+    expect(plannedResetNote(base)).toEqual({ text: '10.6 behind: 73% by the Thu 11:59 PM reset; 100% takes 1.7x this pace', behind: true });
+  });
+
+  test('running out before the reset is the aim, not a warning', () => {
+    const n = plannedResetNote({ ...base, delta: 12, landing: 100, exhaustLabel: 'Wed 6 PM' });
+    expect(n).toEqual({ text: 'at this pace: 100% by Wed 6 PM, before the Thu 11:59 PM reset', behind: false });
+  });
+
+  test('at the limit or past the planned moment the reset is due', () => {
+    expect(plannedResetNote({ ...base, weekly: 100 }).text).toContain('due now');
+    expect(plannedResetNote({ ...base, due: true }).text).toContain('due now');
   });
 });
 

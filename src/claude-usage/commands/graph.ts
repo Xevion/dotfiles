@@ -1,7 +1,8 @@
 import { CHART_IMAGE_ID, chartBlock } from '../chartview.ts';
 import { DEFAULT_RATES } from '../estimate.ts';
 import { deleteEscape, detectTier, type Tier } from '../graphics.ts';
-import { loadTrace, storedRates } from '../picture.ts';
+import { loadPicture, loadTrace, storedRates } from '../picture.ts';
+import { planState, withPlan } from '../planstate.ts';
 import { importLocalReadings, ingestRecentTranscripts } from '../sources.ts';
 import { openDefaultStore } from './show.ts';
 
@@ -18,7 +19,9 @@ export async function runGraph(opts: { render?: Tier }): Promise<void> {
   try {
     ingestRecentTranscripts(store);
     importLocalReadings(store);
-    const trace = loadTrace(store, Date.now(), storedRates(store) ?? DEFAULT_RATES);
+    const now = Date.now();
+    const rates = storedRates(store) ?? DEFAULT_RATES;
+    const trace = loadTrace(store, now, rates);
     if (!trace) {
       console.error('claude-usage: no reading of the limits yet, run claude-usage once first');
       process.exitCode = 1;
@@ -26,7 +29,8 @@ export async function runGraph(opts: { render?: Tier }): Promise<void> {
     }
     const tier = opts.render ?? detectTier(process.env, process.stdout.isTTY === true);
     const cols = Math.min(process.stdout.columns ?? 80, MAX_COLS);
-    const block = await chartBlock(trace, cols, tier);
+    const plans = planState(store, loadPicture(store, now, rates), now);
+    const block = await chartBlock(withPlan(trace, plans, plans?.saved?.strategy), cols, tier);
     let out = block.lines.join('\n') + '\n';
     if (block.image) {
       // Back up to the plot, draw the image under the blank cells, and return below.

@@ -21,7 +21,12 @@ export interface Trace {
   /** Where the week ends at the pace so far, once there is enough of it to judge. */
   forecast: { landing: number; exhaustAt: number | null } | null;
   /** The rest of the week under a chosen plan, drawn in place of the forecast. */
-  plan?: { label: string; path: { t: number; percent: number }[] };
+  plan?: {
+    label: string;
+    path: { t: number; percent: number }[];
+    /** When the plan has the limit used up and reset: the pace reaches 100 there and starts over. */
+    resetAt: number | null;
+  };
 }
 
 export type CellStyle = 'octant' | 'braille' | 'block';
@@ -40,7 +45,11 @@ export function usedAt(trace: Trace, t: number): number | null {
 }
 
 export function paceAt(trace: Trace, t: number): number {
-  return clamp(expectedPercent(new Date(trace.weekStart), new Date(trace.resetAt), new Date(t), trace.baseline));
+  const planned = trace.plan?.resetAt ?? null;
+  const after = planned !== null && t >= planned;
+  const until = planned !== null && !after ? planned : trace.resetAt;
+  const baseline = after ? { ts: planned, percent: 0 } : trace.baseline;
+  return clamp(expectedPercent(new Date(trace.weekStart), new Date(until), new Date(t), baseline));
 }
 
 /** The chosen plan, or the straight run from now to where the forecast ends; null before `now` or without either. */

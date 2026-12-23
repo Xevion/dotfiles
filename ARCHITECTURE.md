@@ -253,9 +253,10 @@ about the current week), `view.ts`, `rows.ts`, `table.ts`, `summary.ts` and `pan
   limit, `fable` only Fable's part of it. `plan.ts` simulates each way of spending them to
   the end of the week, at this week's pace or, early on, that of the median past week. The
   chosen plan and its note are stored in the event log (`planstate.ts`), set from the overlay
-  or with `claude-usage plan`. The hook sends one desktop notification when the plan comes
-  due and one three hours before an unused full reset expires (`remind.ts`). Nothing here
-  spends a reset: that is done by hand on claude.ai.
+  or with `claude-usage plan`. While it holds a full reset, the pace, budget, daily share and
+  advice aim for 100% at that reset instead of the end of the week. The hook sends one
+  desktop notification when the plan comes due and one three hours before an unused full
+  reset expires (`remind.ts`). Nothing here spends a reset: that is done by hand on claude.ai.
 - **Overlay.** `claude-usage overlay` reads the screen kitty pipes in, repaints it dimmed
   and draws the limits as bars, the chart and the resets held as a panel over it
   (`summary.ts`). That view takes only `p` and the closing keys; the plans are a menu

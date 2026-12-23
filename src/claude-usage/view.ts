@@ -1,8 +1,9 @@
 import type { OAuthUsageResponse, UsageData } from './api.ts';
 import { elapsedActiveHoursBetween } from './cycle.ts';
 import { options } from './options.ts';
-import { correction, forecast, resetNote, tolerance } from './pace.ts';
+import { correction, forecast, plannedResetNote, resetNote, tolerance } from './pace.ts';
 import type { Picture } from './picture.ts';
+import { clock } from './planview.ts';
 import { limitHoursBetween, usageWeight } from './promo.ts';
 import { buildPaceRow, buildWindowRow, calculate5HourPace, calculate7DayPace, pictureFor, type TableRow } from './rows.ts';
 import { usageTableLines, type TableNote } from './table.ts';
@@ -39,10 +40,10 @@ export function weeklyNotes(windows: DisplayWindow[], picture: Picture | null): 
   if (!w || !p || w.resetTimestamp === null) return [];
 
   const now = new Date();
-  const reset = new Date(p.resetAt);
+  const reset = new Date(p.plannedResetAt ?? p.resetAt);
   const start = new Date(p.weekStart);
   const percent = p.estimate.weekly;
-  const pace = calculate7DayPace(percent, w.resetTimestamp, p.baseline.weekly);
+  const pace = calculate7DayPace(percent, w.resetTimestamp, p.baseline.weekly, p.plannedResetAt);
   const sinceStart = elapsedActiveHoursBetween(p.baseline.weekly ? new Date(p.baseline.weekly.ts) : start, now);
   if (sinceStart < FORECAST_MIN_HOURS) return [];
 
@@ -53,9 +54,22 @@ export function weeklyNotes(windows: DisplayWindow[], picture: Picture | null): 
   const f = forecast(percent, rate, now, reset);
   const rateNow = rate * usageWeight(now.getTime());
   const exhaustLabel = f.exhaustAt ? hourLabel(f.exhaustAt) : null;
+  const allowed = tolerance(elapsedActiveHoursBetween(start, now) / elapsedActiveHoursBetween(start, reset));
+  if (p.plannedResetAt !== null) {
+    const { text, behind } = plannedResetNote({
+      weekly: percent,
+      delta: pace.diff,
+      tolerance: allowed,
+      landing: f.landing,
+      exhaustLabel,
+      resetLabel: clock(p.plannedResetAt),
+      due: now >= reset,
+    });
+    return [{ text, tone: behind ? 'warn' : 'dim' }];
+  }
   const line = correction({
     delta: pace.diff,
-    tolerance: tolerance(elapsedActiveHoursBetween(start, now) / elapsedActiveHoursBetween(start, reset)),
+    tolerance: allowed,
     budgetRate: pace.budgetRate,
     avgRate: rateNow,
     exhaustLabel,
