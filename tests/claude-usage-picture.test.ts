@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { currentReset, loadPicture, observationsFrom } from '../src/claude-usage/picture.ts';
+import { currentReset, fitPicture, loadPicture, observationsFrom } from '../src/claude-usage/picture.ts';
 import { openStore, type Store } from '../src/claude-usage/store.ts';
 
 const WEEK = 7 * 86_400_000;
@@ -64,7 +64,7 @@ describe('currentReset', () => {
 });
 
 describe('loadPicture', () => {
-  const rates = { nonFable: 0.04, fable: 0.08 };
+  const fit = { rates: { nonFable: 0.04, fable: 0.08 }, typical: null };
 
   test('estimates inside the shown point from spend logged after the last tick', () => {
     store.recordSnapshot('oauth', oauth(4, 0), START + 10 * HOUR);
@@ -77,7 +77,7 @@ describe('loadPicture', () => {
       message('sonnet', START + 12 * HOUR, 'claude-sonnet-5-5', 1_000_000),
     ]);
 
-    const p = loadPicture(store, START + 13 * HOUR, rates)!;
+    const p = loadPicture(store, START + 13 * HOUR, fit)!;
     expect(p.resetAt).toBe(RESET);
     expect(p.estimate.weekly).toBeCloseTo(4.8, 6);
     expect(p.shown?.weekly).toBe(5);
@@ -90,7 +90,7 @@ describe('loadPicture', () => {
     store.recordSnapshot('oauth', oauth(60, 100), START + 70 * HOUR);
     store.recordSnapshot('oauth', oauth(10, 0), START + 71 * HOUR);
 
-    const p = loadPicture(store, START + 72 * HOUR, rates)!;
+    const p = loadPicture(store, START + 72 * HOUR, fit)!;
     expect(p.baseline.weekly).toEqual({ ts: START + 71 * HOUR, percent: 9.5 });
     expect(p.baseline.fable).toEqual({ ts: START + 71 * HOUR, percent: 0 });
     expect(p.dayStart.ts).toBe(START + 71 * HOUR);
@@ -104,26 +104,26 @@ describe('loadPicture', () => {
     store.recordSnapshot('oauth', body(5), start + 2 * HOUR);
     store.ingestLines([message('early', start + HOUR + 1, 'claude-opus-5-6', 5_000_000), message('late', start + 12 * HOUR, 'claude-opus-5-6', 1_000_000)]);
     // 20 dollars at 0.04 points each would be 0.8 at the usual rate, on top of 5 less the ceiling.
-    const before = loadPicture(store, start + 11 * HOUR, rates)!.estimate.weekly;
-    expect(loadPicture(store, start + 13 * HOUR, rates)!.estimate.weekly - before).toBeCloseTo(0.4, 6);
+    const before = loadPicture(store, start + 11 * HOUR, fit)!.estimate.weekly;
+    expect(loadPicture(store, start + 13 * HOUR, fit)!.estimate.weekly - before).toBeCloseTo(0.4, 6);
   });
 
   test('early in the week demand comes from the weeks before, later from this one', () => {
     store.recordSnapshot('oauth', oauth(1, 0), START + HOUR);
     store.ingestLines([1, 2, 3, 4].map(w => message(`w${w}`, START - w * WEEK + 5 * HOUR, 'claude-fable-5-2', 25_000_000)));
-    const early = loadPicture(store, START + HOUR)!;
+    const early = fitPicture(store, START + HOUR)!;
     // 1000 dollars of Fable a week at 0.08 points each.
     expect(early.typical).toEqual({ weekly: 80, fable: 160 });
     expect(early.demand).toEqual({ perHour: 80 / 119, fableShare: 1, basis: 'typical' });
 
     store.recordSnapshot('oauth', oauth(34, 34), START + 48 * HOUR);
-    const later = loadPicture(store, START + 48 * HOUR, rates)!.demand!;
+    const later = loadPicture(store, START + 48 * HOUR, fit)!.demand!;
     expect(later.basis).toBe('week');
     expect(later.perHour).toBeCloseTo(33.5 / 34, 6);
     expect(later.fableShare).toBeCloseTo(0.5, 6);
   });
 
   test('nothing to go on without a reading that names the reset', () => {
-    expect(loadPicture(store, START + HOUR, rates)).toBeNull();
+    expect(loadPicture(store, START + HOUR, fit)).toBeNull();
   });
 });

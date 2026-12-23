@@ -2,6 +2,7 @@ import { getCycleStart } from './cycle.ts';
 import { isFable, priceUsd, type Rates } from './estimate.ts';
 import { usageWeight } from './promo.ts';
 import type { UsageRow } from './store.ts';
+import { DAY_MS } from './time.ts';
 
 export type HistoryBy = 'day' | 'week' | 'model' | 'project';
 
@@ -29,12 +30,20 @@ function isoDay(d: Date): string {
 
 function keyOf(row: UsageRow, by: HistoryBy, home: string): string {
   if (by === 'model') return row.model;
-  if (by === 'project') return row.project.startsWith(home) ? '~' + row.project.slice(home.length) : row.project || '(unknown)';
+  if (by === 'project') {
+    const inHome = home !== '' && (row.project === home || row.project.startsWith(home + '/'));
+    return inHome ? '~' + row.project.slice(home.length) : row.project || '(unknown)';
+  }
   const day = getCycleStart(new Date(row.ts));
   if (by === 'day') return isoDay(day);
   // Weeks are named by their Monday.
   day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
   return isoDay(day);
+}
+
+/** Where a range of `days` back from `now` starts: at the turn of a day, so the oldest one is whole. */
+export function historyStart(now: number, days: number): number {
+  return getCycleStart(new Date(now - days * DAY_MS)).getTime();
 }
 
 /** Totals per day, week, model or project. Dated groups come in time order, the rest by spend. */

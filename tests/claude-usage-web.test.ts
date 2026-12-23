@@ -3,17 +3,10 @@ import { Database } from "bun:sqlite";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import {
-  firefoxProfileDirs,
-  firefoxUserAgent,
-  creditRows,
-  heldResets,
-  parseCredits,
-  parseResetGrants,
-  readFirefoxCookies,
-  relativeProse,
-  resetRows,
-} from "../src/claude-usage/web.ts";
+import { creditRows, resetRows } from "../src/claude-usage/extras.ts";
+import { firefoxProfileDirs, firefoxUserAgent, readFirefoxCookies } from "../src/claude-usage/firefox.ts";
+import { relativeProse } from "../src/claude-usage/format.ts";
+import { heldResets, parseCredits, parseResetGrants } from "../src/claude-usage/grants.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -178,7 +171,7 @@ describe("relativeProse", () => {
 });
 
 describe("rows", () => {
-  const now = new Date(2026, 11, 21, 10, 30);
+  const now = new Date(2026, 11, 21, 10, 30).getTime();
   const credit = {
     key: "maple_sundial",
     label: "Duet credit",

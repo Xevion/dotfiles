@@ -1,10 +1,9 @@
 /** What each way of spending the held limit resets would do to the rest of the week. */
 
 import { elapsedActiveHoursBetween } from './cycle.ts';
+import { FABLE_SHARE_OF_WEEKLY } from './estimate.ts';
 import { limitHoursBetween } from './promo.ts';
-
-const HOUR_MS = 3_600_000;
-const WEEK_MS = 7 * 24 * HOUR_MS;
+import { DAY_MS, HOUR_MS, WEEK_MS } from './time.ts';
 
 export const STRATEGIES = ['hold', 'now', 'fable-first', 'skip'] as const;
 export type Strategy = (typeof STRATEGIES)[number];
@@ -34,7 +33,7 @@ export interface PlanInput {
   now: number;
   resetAt: number;
   weekly: number;
-  /** Percent of the Fable limit, which is half the weekly one. */
+  /** Percent of the Fable limit. */
   fable: number;
   demand: Demand;
   full: FullReset | null;
@@ -64,7 +63,6 @@ export interface Outcome {
   path: { t: number; percent: number }[];
 }
 
-export const FABLE_SHARE_OF_WEEKLY = 0.5;
 // A reset is spent by hand on claude.ai, so the plan keeps clear of the expiry itself.
 const HOLD_MARGIN_MS = 2 * HOUR_MS;
 const STEP_MS = HOUR_MS / 4;
@@ -82,7 +80,13 @@ export function plannedReset(strategy: Strategy, full: FullReset | null, resetAt
 
 /** The strategies that mean something for what is held. */
 export function availableStrategies(full: FullReset | null, fableResets: number): Strategy[] {
-  return STRATEGIES.filter(s => (s === 'hold' || s === 'now' ? full !== null : s === 'fable-first' ? fableResets > 0 : full !== null || fableResets > 0));
+  const needs: Record<Strategy, boolean> = {
+    hold: full !== null,
+    now: full !== null,
+    'fable-first': fableResets > 0,
+    skip: full !== null || fableResets > 0,
+  };
+  return STRATEGIES.filter(s => needs[s]);
 }
 
 export function simulate(strategy: Strategy, input: PlanInput): Outcome {
@@ -190,7 +194,7 @@ export interface FableSchedule {
 
 const FILLS_AT = 90;
 // A week cut short by the expiry has no room to use Fable up.
-const WEEK_WORTH_USING_MS = 3 * 24 * HOUR_MS;
+const WEEK_WORTH_USING_MS = 3 * DAY_MS;
 
 /**
  * Weeks to spend the held Fable resets in. A reset gives back what Fable used, so it

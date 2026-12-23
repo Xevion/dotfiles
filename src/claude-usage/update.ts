@@ -1,13 +1,13 @@
 /** Bringing the log up to date: everything slow that the displays wait for. */
 
-import { stripVTControlCharacters } from 'util';
 import { ApiError, fetchOAuthUsage, type OAuthUsageResponse } from './api.ts';
-import { readToken, type TokenResult } from './auth.ts';
-import { loadPicture, storeFit } from './picture.ts';
+import { readToken } from './auth.ts';
+import { fetchWebUsage, findWebSession } from './firefox.ts';
+import { parseObject } from './json.ts';
+import { fitPicture } from './picture.ts';
 import { Blocked, refreshLimits } from './refresh.ts';
-import { importLocalReadings, ingestRecentTranscripts } from './sources.ts';
+import { syncLocal } from './sources.ts';
 import type { Store } from './store.ts';
-import { fetchWebUsage, findWebSession } from './web.ts';
 import { buildDisplayWindows } from './windows.ts';
 
 const FETCH_TIMEOUT_MS = 10_000;
@@ -36,51 +36,47 @@ const LIMIT_KEYS = ['limits', 'five_hour', 'seven_day', 'weekly_scoped_shares', 
 
 /** The limits inside a claude.ai response body, when it carries any. */
 export function limitsIn(body: string | null): OAuthUsageResponse | null {
-  if (!body) return null;
-  try {
-    const all = JSON.parse(body) as Record<string, unknown>;
-    // Only the limits are taken: the credit entries beside them would read as unknown limits.
-    const raw = Object.fromEntries(LIMIT_KEYS.filter(k => k in all).map(k => [k, all[k]])) as OAuthUsageResponse;
-    return buildDisplayWindows(raw).some(w => w.scope === 'weekly') ? raw : null;
-  } catch {
-    return null;
-  }
+  const all = parseObject(body);
+  if (!all) return null;
+  // Only the limits are taken: the credit entries beside them would read as unknown limits.
+  const raw = Object.fromEntries(LIMIT_KEYS.filter(k => k in all).map(k => [k, all[k]]));
+  return buildDisplayWindows(raw).some(w => w.scope === 'weekly') ? raw : null;
+}
+
+async function fetchLimits(store: Store | null): Promise<OAuthUsageResponse> {
+  const login = await readToken();
+  const read = () => fetchOAuthUsage(login, FETCH_TIMEOUT_MS);
+  return store ? refreshLimits(store, read, { onDemand: true }) : read();
+}
+
+/** Why a request failed: in full, and in a line that is empty for a refusal, which is routine. */
+function failure(cause: unknown): Pick<Refreshed, 'reason' | 'error'> {
+  const error = cause instanceof Error ? cause.message : 'unknown error';
+  const refused = (cause instanceof ApiError && cause.status === 429) || cause instanceof Blocked;
+  return { error, reason: refused ? '' : error.split('\n')[0] };
 }
 
 /** Logs new transcripts, reads both endpoints and refits the rates. Never throws for a failed request. */
-export async function refresh(store: Store | null, onToken: (token: TokenResult) => void = () => {}): Promise<Refreshed> {
-  if (store) {
-    ingestRecentTranscripts(store);
-    importLocalReadings(store);
-  }
-  const readLimits = async () => {
-    const token = await readToken();
-    onToken(token);
-    const read = () => fetchOAuthUsage(token.token, token.source, FETCH_TIMEOUT_MS);
-    return store ? refreshLimits(store, read, { onDemand: true }) : read();
-  };
-  const [oauth, web] = await Promise.all([readLimits().catch((error: unknown) => ({ failed: error })), fetchWebBody().catch(() => null)]);
-
-  // The token endpoint refuses bursts; claude.ai reports the same limits in whole percents.
-  const failed = 'failed' in oauth ? oauth.failed : null;
-  const limits = 'failed' in oauth ? limitsIn(web) : (oauth as OAuthUsageResponse);
+export async function refresh(store: Store | null): Promise<Refreshed> {
+  if (store) syncLocal(store);
+  const [oauth, webResult] = await Promise.allSettled([fetchLimits(store), fetchWebBody()]);
 
   const now = Date.now();
-  let webBody = web;
+  const fresh = webResult.status === 'fulfilled' ? webResult.value : null;
+  let web = fresh;
   let webStaleMs: number | null = null;
   if (store) {
-    if (web) store.recordSnapshot('web', web, now);
+    if (fresh) store.recordSnapshot('web', fresh, now);
     else {
       const last = store.latestSnapshot('web');
-      if (last) [webBody, webStaleMs] = [last.body, now - last.lastSeen];
+      if (last) [web, webStaleMs] = [last.body, now - last.lastSeen];
     }
-    const picture = loadPicture(store, now);
-    if (picture) storeFit(store, picture, now);
+    fitPicture(store, now);
   }
 
-  const error = failed === null ? '' : failed instanceof Error ? failed.message : 'unknown error';
-  const refused = (failed instanceof ApiError && failed.status === 429) || failed instanceof Blocked;
-  return { limits, web: webBody, webStaleMs, reason: refused ? '' : stripVTControlCharacters(error.split('\n')[0]), error };
+  if (oauth.status === 'fulfilled') return { limits: oauth.value, web, webStaleMs, reason: '', error: '' };
+  // The token endpoint refuses bursts; claude.ai reports the same limits.
+  return { limits: limitsIn(fresh), web, webStaleMs, ...failure(oauth.reason) };
 }
 
 /** The command that runs this program: the binary itself, or bun with the script. */

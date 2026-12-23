@@ -218,12 +218,26 @@ and `bun.lock`, so a new binary or module re-runs the script without a line of i
 
 `claude-usage` is the usage display (`ctrl+alt+c` in kitty), a Claude Code hook and a
 history report. `src/claude-usage.ts` is only the command line; the rest is in
-`src/claude-usage/`: `commands/` (one file per subcommand), `store.ts` (the event log),
-`sources.ts` (transcripts, archives and readings other programs left on disk),
-`estimate.ts`, `pace.ts`, `promo.ts` and `plan.ts` (the arithmetic, no I/O), `picture.ts` (what the log says
-about the current week), `view.ts`, `rows.ts`, `table.ts`, `summary.ts` and `panel.ts` (rendering),
-`chart.ts`, `chartview.ts`, `graphics.ts` and `octants.ts` (the chart), `api.ts`,
-`client.ts`, `refresh.ts` and `web.ts` (the two endpoints).
+`src/claude-usage/`:
+
+- `commands/`: one file per subcommand. They import from the modules below, never from each other.
+- `store.ts` (the event log) and `sources.ts` (transcripts, archives and readings other
+  programs left on disk).
+- `estimate.ts`, `pace.ts`, `promo.ts`, `cycle.ts` and `plan.ts`: the arithmetic, no I/O.
+- `picture.ts` (what the log says about the current week), `trace.ts` (the week over time),
+  `savedplan.ts` and `planstate.ts` (the stored plan, and the choices as they stand).
+- `api.ts`, `auth.ts` and `client.ts` (the token endpoint), `firefox.ts` (the claude.ai one),
+  `refresh.ts` and `update.ts` (when and how both are read).
+- `windows.ts` and `grants.ts` read the responses, through the field readers in `json.ts`.
+- `limitview.ts` works out what is said about one limit. `table.ts` and `summary.ts` draw it,
+  for the table and the overlay, with `extras.ts` and `advice.ts` for the lines around it.
+- `frames.ts` (stored state, then refreshed state), `view.ts` and `screen.ts` (the printed
+  table), `overlayview.ts`, `panel.ts` and `keys.ts` (the overlay without its terminal).
+- `chart.ts`, `chartview.ts`, `graphics.ts` and `octants.ts`: the chart.
+
+`bun run check` type-checks `src/` and `tests/`, and `bun run test` runs the tests.
+`loadPicture` reads this week alone at the rates last fitted, which keeps the hook cheap;
+`fitPicture` reads five weeks and refits them.
 
 - **Event log.** `~/.local/state/claude-usage/events.db` (SQLite, never pruned) holds
   per-message token counts and every limit reading. `claude-usage hook` runs on `Stop`,
@@ -244,15 +258,15 @@ about the current week), `view.ts`, `rows.ts`, `table.ts`, `summary.ts` and `pan
 - **claude.ai.** Promotional credit is reported only by the web endpoint, which accepts
   only a browser session, so the display (never the hook) calls it with the cookies and
   User-Agent of the signed-in Firefox profile. Without one that row is absent. The same
-  response carries the limits in whole percents, which the display falls back to when the
-  token endpoint answers 429 (it refuses bursts of more than a few requests a minute).
+  response carries the limits, which the display falls back to when the token endpoint
+  answers 429 (it refuses bursts of more than a few requests a minute).
 - **Promotions.** `promo.ts` lists the periods when usage counts for less against the
   limits. Logged spend is weighted by them before the rates are fitted, and forecasts count
   the hours ahead the same way.
 - **Reset plans.** A grant's `clears` list decides what it is: `full` clears the whole weekly
   limit, `fable` only Fable's part of it. `plan.ts` simulates each way of spending them to
   the end of the week, at this week's pace or, early on, that of the median past week. The
-  chosen plan and its note are stored in the event log (`planstate.ts`), set from the overlay
+  chosen plan and its note are stored in the event log (`savedplan.ts`), set from the overlay
   or with `claude-usage plan`. While it holds a full reset, the pace, budget, daily share and
   advice aim for 100% at that reset instead of the end of the week. The hook sends one
   desktop notification when the plan comes due and one three hours before an unused full

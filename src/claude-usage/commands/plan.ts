@@ -1,9 +1,10 @@
-import { loadPicture, storeFit } from '../picture.ts';
+import { fitPicture } from '../picture.ts';
 import type { Strategy } from '../plan.ts';
-import { choose, planState, savePlan } from '../planstate.ts';
+import { choose, planState } from '../planstate.ts';
 import { planLines } from '../planview.ts';
-import { importLocalReadings, ingestRecentTranscripts } from '../sources.ts';
-import { defaultStorePath, openStore } from '../store.ts';
+import { savePlan } from '../savedplan.ts';
+import { syncLocal } from '../sources.ts';
+import { openDefaultStore } from '../store.ts';
 
 export interface PlanOptions {
   note?: string;
@@ -13,15 +14,13 @@ export interface PlanOptions {
 /** Shows the plans for the held resets from the log alone, after saving or clearing one. */
 export function runPlan(strategy: Strategy | undefined, { note, clear }: PlanOptions): void {
   if (clear && (strategy || note !== undefined)) throw new Error('--clear takes no plan and no note');
-  const store = openStore(defaultStorePath());
+  const store = openDefaultStore();
   try {
-    ingestRecentTranscripts(store);
-    importLocalReadings(store);
+    syncLocal(store);
     const now = Date.now();
     if (clear) savePlan(store, null, now);
 
-    const picture = loadPicture(store, now);
-    if (picture) storeFit(store, picture, now);
+    const picture = fitPicture(store, now);
     let state = planState(store, picture, now);
     if (!state) {
       if (clear) return;

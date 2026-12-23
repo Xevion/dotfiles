@@ -1,6 +1,6 @@
-/** The plan for the held resets: what is saved in the log, and the choices as they stand. */
+/** The choices for the held resets as they stand. */
 
-import type { Trace } from './chart.ts';
+import { heldResets } from './grants.ts';
 import type { Picture } from './picture.ts';
 import {
   availableStrategies,
@@ -8,7 +8,6 @@ import {
   plannedReset,
   recommend,
   simulate,
-  STRATEGIES,
   STRATEGY_LABELS,
   type FableSchedule,
   type Outcome,
@@ -17,43 +16,9 @@ import {
   type Strategy,
 } from './plan.ts';
 import { promoAt } from './promo.ts';
+import { savedPlan, savePlan, storedGrants } from './savedplan.ts';
 import type { Store } from './store.ts';
-import { heldResets, parseResetGrants, type Grant } from './web.ts';
-
-const SOURCE = 'plan';
-
-/** The grants in the newest stored response that lists any. */
-export function storedGrants(store: Store): Grant[] {
-  const bodies = ['oauth', 'web'].map(s => store.latestSnapshot(s)).filter(s => s !== null);
-  for (const { body } of bodies.sort((a, b) => b.lastSeen - a.lastSeen)) {
-    try {
-      const grants = parseResetGrants(JSON.parse(body));
-      if (grants) return grants;
-    } catch {
-      // An unreadable response only means looking at the other one.
-    }
-  }
-  return [];
-}
-
-export function savePlan(store: Store, plan: SavedPlan | null, now: number): void {
-  store.recordSnapshot(SOURCE, JSON.stringify(plan), now);
-}
-
-/** The saved plan, or null once the reset it was made for is spent or gone. */
-export function savedPlan(store: Store, grants: Grant[], now: number): SavedPlan | null {
-  let p: Partial<SavedPlan> | null;
-  try {
-    p = JSON.parse(store.latestSnapshot(SOURCE)?.body ?? 'null');
-  } catch {
-    return null;
-  }
-  if (!p || !STRATEGIES.includes(p.strategy as Strategy) || typeof p.savedAt !== 'number') return null;
-  const grantId = p.grantId ?? null;
-  if (grantId !== null && heldResets(grants, 'full', now)?.id !== grantId) return null;
-  if (grantId === null && !heldResets(grants, 'fable', now)) return null;
-  return { strategy: p.strategy as Strategy, note: String(p.note ?? ''), savedAt: p.savedAt, grantId };
-}
+import type { Trace } from './trace.ts';
 
 export interface PlanState {
   input: PlanInput;
@@ -69,18 +34,11 @@ export function planState(store: Store, picture: Picture | null, now: number): P
   const grants = storedGrants(store);
   const full = heldResets(grants, 'full', now);
   const fable = heldResets(grants, 'fable', now);
-  const strategies = availableStrategies(full, fable?.left ?? 0);
+  const fableResets = fable?.left ?? 0;
+  const strategies = availableStrategies(full, fableResets);
   if (strategies.length === 0) return null;
 
-  const input: PlanInput = {
-    now,
-    resetAt: picture.resetAt,
-    weekly: picture.estimate.weekly,
-    fable: picture.estimate.fable,
-    demand: picture.demand,
-    full,
-    fableResets: fable?.left ?? 0,
-  };
+  const input: PlanInput = { now, resetAt: picture.resetAt, ...picture.estimate, demand: picture.demand, full, fableResets };
   const outcomes = strategies.map(s => simulate(s, input));
   return {
     input,

@@ -14,9 +14,10 @@ import {
   type PlanInput,
   type SavedPlan,
 } from '../src/claude-usage/plan.ts';
-import { choose, planState, savePlan } from '../src/claude-usage/planstate.ts';
+import { choose, planState } from '../src/claude-usage/planstate.ts';
 import { addLimitHours, limitHoursBetween } from '../src/claude-usage/promo.ts';
 import { pendingReminder } from '../src/claude-usage/remind.ts';
+import { savePlan } from '../src/claude-usage/savedplan.ts';
 import { openStore, type Store } from '../src/claude-usage/store.ts';
 
 const HOUR = 3_600_000;
@@ -201,7 +202,7 @@ describe('saved plan and reminders', () => {
       limits: [{ kind: 'weekly_all', percent: weekly, percent_precise: weekly, resets_at: '2026-12-28T16:00:00+00:00' }],
       cedar_ember: { grants: [{ id: 'full', resets_left: left, ends_at: '2026-12-25T07:59:00+00:00', clears: ['seven_day'] }] },
     });
-  const picture = (now: number) => loadPicture(store, now, rates);
+  const picture = (now: number) => loadPicture(store, now);
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'claude-usage-plan-'));

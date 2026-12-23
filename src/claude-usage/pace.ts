@@ -1,5 +1,5 @@
 import { elapsedActiveHoursBetween, getCycleStart } from './cycle.ts';
-import { FABLE_SHARE_OF_WEEKLY } from './plan.ts';
+import { FABLE_SHARE_OF_WEEKLY } from './estimate.ts';
 import { addLimitHours, limitHoursBetween } from './promo.ts';
 
 export interface Baseline {
@@ -19,6 +19,19 @@ export function expectedPercent(periodStart: Date, reset: Date, now: Date, basel
   if (total <= 0) return 100;
   const done = Math.min(total, Math.max(0, elapsedActiveHoursBetween(from, now)));
   return floor + (100 - floor) * (done / total);
+}
+
+// An average taken over fewer waking hours than this says little about the rest of the week.
+const AVERAGE_MIN_HOURS = 8;
+
+/**
+ * Points per limit hour since the week began or a reset was spent, or null too early to
+ * tell. Per limit hour because the span may mix usage that counts in full and in part.
+ */
+export function averageRate(percent: number, weekStart: number, baseline: Baseline | null, now: number): number | null {
+  const from = baseline ?? { ts: weekStart, percent: 0 };
+  if (elapsedActiveHoursBetween(new Date(from.ts), new Date(now)) < AVERAGE_MIN_HOURS) return null;
+  return (percent - from.percent) / limitHoursBetween(from.ts, now);
 }
 
 export interface Envelope {

@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "check": "tsc",
+    "test": "bun test tests/"
+  },
   "dependencies": {
     "@resvg/resvg-wasm": "^2.6.2",
     "boxen": "^9.0.0",

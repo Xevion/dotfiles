@@ -1,10 +1,11 @@
 /** Everything the display and the hook derive from the event log, gathered in one read. */
 
-import type { Trace } from './chart.ts';
 import { elapsedActiveHoursBetween, getCycleStart } from './cycle.ts';
 import {
   calibrate,
-  estimate,
+  DEFAULT_RATES,
+  estimator,
+  FABLE_SHARE_OF_WEEKLY,
   isFable,
   latestReset,
   observationOf,
@@ -14,25 +15,22 @@ import {
   type Rates,
   type Spend,
 } from './estimate.ts';
-import { forecast, type Baseline } from './pace.ts';
-import { FABLE_SHARE_OF_WEEKLY, plannedReset, type Demand } from './plan.ts';
-import { savedPlan, storedGrants } from './planstate.ts';
-import { limitHoursBetween, usageWeight } from './promo.ts';
+import { heldResets } from './grants.ts';
+import { asNumber, asObject, parseObject } from './json.ts';
+import { averageRate, type Baseline } from './pace.ts';
+import { plannedReset, type Demand } from './plan.ts';
+import { usageWeight } from './promo.ts';
+import { savedPlan, storedGrants } from './savedplan.ts';
 import type { Reading, Store, UsageRow } from './store.ts';
-import { heldResets } from './web.ts';
+import { DAY_MS, WEEK_MS } from './time.ts';
 
-const DAY_MS = 86_400_000;
-const WEEK_MS = 7 * DAY_MS;
 const CALIBRATION_WEEKS = 5;
-// Below this many waking hours the week so far says too little about the rest of it.
-const DEMAND_MIN_HOURS = 8;
 
 export interface Picture {
   weekStart: number;
   resetAt: number;
   /** When the saved plan resets the limits, which is then what to use them up by. */
   plannedResetAt: number | null;
-  rates: Rates;
   estimate: Estimate;
   /** The estimate when today began: the later of the day's start, the week's, and a spent reset. */
   dayStart: { ts: number; estimate: Estimate };
@@ -70,21 +68,32 @@ export function observationsFrom(readings: Reading[]): Observation[] {
 
 /** The reset that ends the week holding `now`, from the newest reading that names one. */
 export function currentReset(obs: Observation[], now: number): number | null {
-  for (let i = obs.length - 1; i >= 0; i--) {
-    const at = obs[i].resetsAt;
-    if (at === null) continue;
-    return at > now ? at : at + Math.ceil((now - at + 1) / WEEK_MS) * WEEK_MS;
-  }
-  return null;
+  const at = obs.findLast(o => o.resetsAt !== null)?.resetsAt ?? null;
+  if (at === null || at > now) return at;
+  return at + Math.ceil((now - at + 1) / WEEK_MS) * WEEK_MS;
 }
 
-function baselineOf(obs: Observation[], weekStart: number): Baseline | null {
+export interface Week {
+  obs: Observation[];
+  weekStart: number;
+  resetAt: number;
+}
+
+/** The week holding `now` with the readings from `since` on, or null when none names its reset. */
+export function weekAt(store: Store, now: number, since: number = now - WEEK_MS - DAY_MS): Week | null {
+  const obs = observationsFrom(store.readings(since));
+  const resetAt = currentReset(obs, now);
+  return resetAt === null ? null : { obs, weekStart: resetAt - WEEK_MS, resetAt };
+}
+
+/** Where a reset spent this week left a limit, or null when none was. */
+export function baselineOf(obs: Observation[], weekStart: number): Baseline | null {
   const reset = latestReset(obs, weekStart);
   return reset ? { ts: reset.ts, percent: reset.precise ? reset.after : Math.max(0, reset.after - 0.5) } : null;
 }
 
 /** Logged usage as dollars that count against the limits. */
-function spendOf(rows: UsageRow[]): Spend[] {
+export function spendOf(rows: UsageRow[]): Spend[] {
   return rows.map(r => ({ ts: r.ts, usd: priceUsd(r) * usageWeight(r.ts), fable: isFable(r.model) }));
 }
 
@@ -117,12 +126,11 @@ function plannedResetAt(store: Store, resetAt: number, now: number): number | nu
 }
 
 function demandOf(current: Estimate, baseline: Picture['baseline'], weekStart: number, now: number, typical: TypicalWeek | null): Demand | null {
-  const from = baseline.weekly ?? { ts: weekStart, percent: 0 };
-  const hours = limitHoursBetween(from.ts, now);
-  const spent = current.weekly - from.percent;
-  if (elapsedActiveHoursBetween(new Date(from.ts), new Date(now)) >= DEMAND_MIN_HOURS && spent > 0) {
+  const perHour = averageRate(current.weekly, weekStart, baseline.weekly, now);
+  if (perHour !== null && perHour > 0) {
+    const spent = current.weekly - (baseline.weekly?.percent ?? 0);
     const fable = Math.max(0, current.fable - (baseline.fable?.percent ?? 0)) * FABLE_SHARE_OF_WEEKLY;
-    return { perHour: spent / hours, fableShare: Math.min(1, fable / spent), basis: 'week' };
+    return { perHour, fableShare: Math.min(1, fable / spent), basis: 'week' };
   }
   if (!typical || typical.weekly <= 0) return null;
   return {
@@ -132,25 +140,10 @@ function demandOf(current: Estimate, baseline: Picture['baseline'], weekStart: n
   };
 }
 
-/**
- * Builds the picture at `now`. With `rates` given only the current week is read, which
- * keeps the hook cheap; without them the last weeks are read and the rates fitted.
- */
-export function loadPicture(store: Store, now: number, rates?: Rates): Picture | null {
-  const horizon = now - (rates ? WEEK_MS + DAY_MS : CALIBRATION_WEEKS * WEEK_MS);
-  const obs = observationsFrom(store.readings(horizon));
-  const resetAt = currentReset(obs, now);
-  if (resetAt === null) return null;
-  const weekStart = resetAt - WEEK_MS;
-
-  const rows = store.usageRows(rates ? weekStart : horizon);
+function pictureOf(store: Store, now: number, { obs, weekStart, resetAt }: Week, rows: UsageRow[], { rates, typical }: Fit): Picture {
   const spend = spendOf(rows);
-  const fitted = rates ?? calibrate(obs, spend);
-
   const fableObs = obs.filter(o => o.fable !== null).map(o => ({ ...o, weekly: o.fable as number }));
   const baseline = { weekly: baselineOf(obs, weekStart), fable: baselineOf(fableObs, weekStart) };
-
-  const dayTs = Math.max(getCycleStart(new Date(now)).getTime(), weekStart, baseline.weekly?.ts ?? 0);
   const shown = obs.at(-1) ?? null;
 
   let week = 0;
@@ -163,15 +156,15 @@ export function loadPicture(store: Store, now: number, rates?: Rates): Picture |
     if (shown && r.ts > shown.ts) sinceShown += spend[i].usd;
   });
 
-  const current = estimate(obs, spend, fitted, weekStart, now);
-  const typical = rates ? storedTypical(store) : typicalWeek(rows, fitted, weekStart);
+  const estimateAt = estimator(obs, spend, rates, weekStart);
+  const current = estimateAt(now);
+  const dayTs = Math.max(getCycleStart(new Date(now)).getTime(), weekStart, baseline.weekly?.ts ?? 0);
   return {
     weekStart,
     resetAt,
     plannedResetAt: plannedResetAt(store, resetAt, now),
-    rates: fitted,
     estimate: current,
-    dayStart: { ts: dayTs, estimate: estimate(obs, spend, fitted, weekStart, dayTs) },
+    dayStart: { ts: dayTs, estimate: estimateAt(dayTs) },
     baseline,
     shown: shown && shown.ts >= weekStart ? shown : null,
     spentSinceShown: sinceShown,
@@ -181,67 +174,40 @@ export function loadPicture(store: Store, now: number, rates?: Rates): Picture |
   };
 }
 
-const TRACE_SAMPLES = 168;
-// Below this many waking hours the pace so far says too little to project.
-const FORECAST_MIN_HOURS = 8;
+/** The picture at `now` from this week alone, at the rates last fitted. Cheap enough for the hook. */
+export function loadPicture(store: Store, now: number, fit: Fit = storedFit(store)): Picture | null {
+  const week = weekAt(store, now);
+  return week && pictureOf(store, now, week, store.usageRows(week.weekStart), fit);
+}
 
-/** The estimate sampled across the week so far, with where it is heading. */
-export function loadTrace(store: Store, now: number, rates: Rates): Trace | null {
-  const obs = observationsFrom(store.readings(now - WEEK_MS - DAY_MS));
-  const resetAt = currentReset(obs, now);
-  if (resetAt === null) return null;
-  const weekStart = resetAt - WEEK_MS;
-  const spend = spendOf(store.usageRows(weekStart));
-  const baseline = baselineOf(obs, weekStart);
+/** The picture at `now` with the rates fitted to the last weeks, which are then kept for loadPicture. */
+export function fitPicture(store: Store, now: number): Picture | null {
+  const since = now - CALIBRATION_WEEKS * WEEK_MS;
+  const week = weekAt(store, now, since);
+  if (!week) return null;
+  const rows = store.usageRows(since);
+  const rates = calibrate(week.obs, spendOf(rows));
+  const fit = { rates, typical: typicalWeek(rows, rates, week.weekStart) };
+  store.recordSnapshot('rates', JSON.stringify({ ...rates, typical: fit.typical }), now);
+  return pictureOf(store, now, week, rows, fit);
+}
 
-  const step = WEEK_MS / TRACE_SAMPLES;
-  const times: number[] = [];
-  for (let t = weekStart; t < now; t += step) times.push(t);
-  times.push(now);
-  let floor = 0;
-  const points = times.map(t => {
-    // Usage only falls when a reset is spent, so earlier samples bound later ones.
-    if (baseline && t >= baseline.ts && t - step < baseline.ts) floor = 0;
-    floor = Math.max(floor, estimate(obs, spend, rates, weekStart, t).weekly);
-    return { t, percent: floor };
-  });
+/** What a full read works out for the callers that only read the current week. */
+export interface Fit {
+  rates: Rates;
+  typical: TypicalWeek | null;
+}
 
-  const from = baseline ?? { ts: weekStart, percent: 0 };
-  const hours = limitHoursBetween(from.ts, now);
-  const current = points[points.length - 1].percent;
-  const ahead = elapsedActiveHoursBetween(new Date(from.ts), new Date(now)) >= FORECAST_MIN_HOURS ? forecast(current, (current - from.percent) / hours, new Date(now), new Date(resetAt)) : null;
+/** The last fit, or the default rates before there was one. */
+export function storedFit(store: Store): Fit {
+  const body = parseObject(store.latestSnapshot('rates')?.body);
+  const nonFable = asNumber(body?.nonFable) ?? 0;
+  const fable = asNumber(body?.fable) ?? 0;
+  const typical = asObject(body?.typical);
+  const typicalWeekly = asNumber(typical?.weekly) ?? 0;
+  const typicalFable = asNumber(typical?.fable);
   return {
-    weekStart,
-    resetAt,
-    now,
-    points,
-    baseline,
-    forecast: ahead && { landing: ahead.landing, exhaustAt: ahead.exhaustAt?.getTime() ?? null },
+    rates: nonFable > 0 && fable > 0 ? { nonFable, fable } : DEFAULT_RATES,
+    typical: typicalWeekly > 0 && typicalFable !== null && typicalFable >= 0 ? { weekly: typicalWeekly, fable: typicalFable } : null,
   };
-}
-
-/** Keeps what a full read worked out, for callers that only read the current week. */
-export function storeFit(store: Store, picture: Picture, now: number): void {
-  store.recordSnapshot('rates', JSON.stringify({ ...picture.rates, typical: picture.typical }), now);
-}
-
-function storedTypical(store: Store): TypicalWeek | null {
-  try {
-    const t = JSON.parse(store.latestSnapshot('rates')?.body ?? 'null')?.typical;
-    return t && t.weekly > 0 && t.fable >= 0 ? { weekly: t.weekly, fable: t.fable } : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The rates last fitted by a full read, for callers that only read the current week. */
-export function storedRates(store: Store): Rates | undefined {
-  const body = store.latestSnapshot('rates')?.body;
-  if (!body) return undefined;
-  try {
-    const r = JSON.parse(body);
-    return r.nonFable > 0 && r.fable > 0 ? { nonFable: r.nonFable, fable: r.fable } : undefined;
-  } catch {
-    return undefined;
-  }
 }

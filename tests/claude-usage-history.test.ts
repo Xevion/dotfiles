@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { summarize } from '../src/claude-usage/history.ts';
+import { historyStart, summarize } from '../src/claude-usage/history.ts';
 import type { UsageRow } from '../src/claude-usage/store.ts';
 
 const RATES = { nonFable: 0.04, fable: 0.08 };
@@ -40,4 +40,14 @@ test('by model and by project, largest spend first', () => {
     ['claude-sonnet-5-5', 10],
   ]);
   expect(summarize(ROWS, 'project', RATES, '/home/u').map(p => [p.key, p.usd])).toEqual([['~/a', 70], ['~/b', 10]]);
+});
+
+test('the range starts with a whole day, turning over at the sleep boundary', () => {
+  expect(historyStart(new Date(2026, 11, 22, 15).getTime(), 2)).toBe(new Date(2026, 11, 20, 2).getTime());
+  expect(historyStart(new Date(2026, 11, 22, 1).getTime(), 1)).toBe(new Date(2026, 11, 20, 2).getTime());
+});
+
+test('only paths under home are shortened', () => {
+  const rows = [row(new Date(), 'claude-opus-5-5', 1, '/home/user2/a'), row(new Date(), 'claude-opus-5-5', 1, '/home/u')];
+  expect(summarize(rows, 'project', RATES, '/home/u').map(p => p.key).sort()).toEqual(['/home/user2/a', '~']);
 });

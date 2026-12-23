@@ -1,8 +1,9 @@
 import { Resvg, initWasm } from '@resvg/resvg-wasm';
 // @ts-ignore: the path of a file embedded in the binary, which has no type
 import wasmPath from '../../node_modules/@resvg/resvg-wasm/index_bg.wasm' with { type: 'file' };
-import { GUTTER, framed, plotCells, plotSvg, type Trace } from './chart.ts';
+import { GUTTER, framed, plotCells, plotSvg } from './chart.ts';
 import { imageEscape, straightAlpha, type Bitmap, type Tier } from './graphics.ts';
+import type { Trace } from './trace.ts';
 
 export const PLOT_ROWS = 9;
 export const MIN_PLOT_ROWS = 4;
@@ -15,8 +16,15 @@ let ready: Promise<void> | null = null;
 async function rasterize(svg: string): Promise<Bitmap> {
   ready ??= Bun.file(wasmPath as string).arrayBuffer().then(wasm => initWasm(wasm));
   await ready;
-  const image = new Resvg(svg).render();
-  return { width: image.width, height: image.height, rgba: straightAlpha(image.pixels) };
+  // Both live in wasm memory, which nothing else reclaims while an overlay keeps redrawing.
+  const renderer = new Resvg(svg);
+  const image = renderer.render();
+  try {
+    return { width: image.width, height: image.height, rgba: straightAlpha(image.pixels) };
+  } finally {
+    image.free();
+    renderer.free();
+  }
 }
 
 export interface ChartBlock {

@@ -121,6 +121,12 @@ describe("snapshots", () => {
     ]);
   });
 
+  test("a sample older than the last one does not move it back", () => {
+    store.recordSnapshot("desktop", "{}", 2000);
+    store.recordSnapshot("desktop", "{}", 1000);
+    expect(store.latestSnapshot("desktop")).toEqual({ firstSeen: 2000, lastSeen: 2000, body: "{}" });
+  });
+
   test("sources are tracked independently", () => {
     store.recordSnapshot("oauth", "{}", 1000);
     store.recordSnapshot("web", "{}", 1500);
@@ -168,6 +174,16 @@ describe("reading back", () => {
     store.setMark("archive.tar.zst", 4096);
     expect(store.mark("archive.tar.zst")).toBe(4096);
   });
+
+  test("only the first to claim a mark gets it, until it is cleared", () => {
+    const other = openStore(join(dir, "events.db"));
+    expect(store.claim("plan:due", 1)).toBe(true);
+    expect(other.claim("plan:due", 2)).toBe(false);
+    expect(store.mark("plan:due")).toBe(1);
+    other.clearMark("plan:due");
+    expect(store.claim("plan:due", 3)).toBe(true);
+    other.close();
+  });
 });
 
 describe("scanning for transcripts", () => {
@@ -188,5 +204,15 @@ describe("scanning for transcripts", () => {
     ingestRecentTranscripts(store, now, root);
     expect(store.usageRows().map(r => r.msgId).sort()).toEqual(["msg_main", "msg_sub"]);
     expect(store.mark("scan:transcripts")).toBe(now);
+  });
+
+  test("a transcript that cannot be read does not stop the rest", () => {
+    const root = join(dir, "projects");
+    mkdirSync(join(root, "proj"), { recursive: true });
+    writeFileSync(join(root, "proj", "locked.jsonl"), "{}\n", { mode: 0o000 });
+    writeFileSync(join(root, "proj", "sess.jsonl"), assistantLine("msg_1", "claude-opus-5-5", USAGE) + "\n");
+
+    ingestRecentTranscripts(store, Date.now(), root);
+    expect(store.usageRows().map(r => r.msgId)).toEqual(["msg_1"]);
   });
 });

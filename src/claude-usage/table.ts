@@ -1,14 +1,68 @@
+/** The limits as an aligned table. */
+
 import chalk from 'chalk';
-import type { TableRow } from './rows.ts';
-import { DETAIL_HEX, LABEL_HEX, LABEL_WIDTH_CAP, PALETTE, WARN_HEX, getColorForPercentage } from './theme.ts';
-import type { ExtraRow } from './web.ts';
+import type { ExtraRow } from './extras.ts';
+import { resetParts } from './format.ts';
+import { paceDiffForColor, todayText, type LimitView } from './limitview.ts';
+import { DETAIL_HEX, PALETTE, WARN_HEX, getColorForPercentage, getDiffColor, getResetColor } from './theme.ts';
+import { HOUR_MS } from './time.ts';
+
+// With less time left than this, a budget per hour is mostly noise.
+const BUDGET_MIN_HOURS = 0.5;
+const LABEL_WIDTH_CAP = 28;
+
+interface Cell {
+  text: string;
+  hex: string;
+}
+
+/** One line, as plain text with its colors, because padding has to be measured without escapes. */
+export interface TableRow {
+  label: string;
+  /** Reads as `expected + delta = current`; null for a limit with no pace to compare to. */
+  equation: { expected: string; delta: Cell } | null;
+  current: Cell;
+  today: string;
+  detail: Cell;
+  reset: { relative: string; context: string; hex: string };
+}
+
+function detailOf({ window, pace }: LimitView): Cell {
+  if (pace) {
+    const text = pace.remainingHours >= BUDGET_MIN_HOURS ? `budget ${pace.budgetRate.toFixed(2)}%/h (avg ${pace.avgRate.toFixed(2)}%/h)` : '';
+    return { text, hex: DETAIL_HEX };
+  }
+  if (window.kind === null) return { text: 'unrecognized, schema drift', hex: DETAIL_HEX };
+  return { text: window.severity && window.severity !== 'normal' ? window.severity : '', hex: WARN_HEX };
+}
+
+function resetOf(resetsAt: number | null, now: number): TableRow['reset'] {
+  if (resetsAt === null) return { relative: 'no reset info', context: '', hex: DETAIL_HEX };
+  const { relative, context } = resetParts(resetsAt, now);
+  return { relative, context: context && `(${context})`, hex: getResetColor((resetsAt - now) / HOUR_MS) };
+}
+
+export function tableRow(view: LimitView, now: number): TableRow {
+  const { window, percent, pace } = view;
+  return {
+    label: window.label,
+    equation: pace && {
+      expected: `${pace.expected.toFixed(2)}%`,
+      delta: { text: `${pace.diff >= 0 ? '+' : ''}${pace.diff.toFixed(2)}%`, hex: getDiffColor(paceDiffForColor(view)) },
+    },
+    current: { text: `${view.estimated ? '~' : ''}${percent.toFixed(2)}%`, hex: getColorForPercentage(percent) },
+    today: todayText(view),
+    detail: detailOf(view),
+    reset: resetOf(window.resetsAt, now),
+  };
+}
 
 export interface TableNote {
   text: string;
   tone: 'warn' | 'dim';
 }
 
-/** What sits under the rows: web-only rows, a line of advice, and the state of the data. */
+/** What sits around the rows: other holdings, lines of advice, and the state of the data. */
 export interface TableExtras {
   extras?: ExtraRow[];
   notes?: TableNote[];
@@ -16,42 +70,41 @@ export interface TableExtras {
   status?: string;
 }
 
-/**
- * Lay rows out as an aligned table: one line per window, columns padded to the widest
- * value in each column. Padding is applied to the plain (uncolored) text and only
- * colored afterward, since ANSI escape codes would otherwise throw off `padEnd`/
- * `padStart` width math. Rows without an equation get blank-padded expected/delta/`=`
- * cells so `current` still lands in the same visual column as the equation rows.
- */
+/** One line per limit, then one per extra, then the notes. Rows without an equation leave its columns blank. */
 export function usageTableLines(rows: TableRow[], { extras = [], notes = [], status = '' }: TableExtras = {}): string[] {
-  const labelW = Math.min(LABEL_WIDTH_CAP, Math.max(...rows.map(r => r.label.length), ...extras.map(e => e.label.length)));
-  const expW = Math.max(0, ...rows.filter(r => r.hasEquation).map(r => r.expectedStr.length));
-  const deltaW = Math.max(0, ...rows.filter(r => r.hasEquation).map(r => r.deltaStr.length));
-  const curW = Math.max(...rows.map(r => r.currentStr.length));
-  const todayW = Math.max(...rows.map(r => r.todayStr.length));
-  const detailW = Math.max(...rows.map(r => r.detailStr.length));
-  const relW = Math.max(...rows.map(r => r.resetRelative.length));
+  const widest = (texts: string[]) => Math.max(0, ...texts.map(t => t.length));
+  const labelW = Math.min(LABEL_WIDTH_CAP, widest([...rows, ...extras].map(r => r.label)));
+  const expectedW = widest(rows.map(r => r.equation?.expected ?? ''));
+  const deltaW = widest(rows.map(r => r.equation?.delta.text ?? ''));
+  const currentW = widest(rows.map(r => r.current.text));
+  const todayW = widest(rows.map(r => r.today));
+  const detailW = widest(rows.map(r => r.detail.text));
+  const relativeW = widest(rows.map(r => r.reset.relative));
+  const valueW = widest(extras.map(e => e.value));
 
   const lines = [PALETTE.header('Usage:') + (status ? ' ' + PALETTE.detail(status) : '')];
-  for (const r of rows) {
-    const label = chalk.hex(LABEL_HEX)(r.label.padEnd(labelW));
-    const expected = PALETTE.detail((r.hasEquation ? r.expectedStr : '').padStart(expW));
-    const delta = chalk.hex(r.hasEquation ? r.deltaColor : DETAIL_HEX)((r.hasEquation ? r.deltaStr : '').padStart(deltaW));
-    const eq = PALETTE.detail(r.hasEquation ? '=' : ' ');
-    const current = chalk.hex(r.currentColor)(r.currentStr.padStart(curW));
-    const today = todayW > 0 ? chalk.hex(LABEL_HEX)(r.todayStr.padEnd(todayW)) + '  ' : '';
-    const detail = chalk.hex(r.detailColor)(r.detailStr.padEnd(detailW));
-    const resetRel = chalk.hex(r.resetColor)(r.resetRelative.padEnd(relW));
-    const resetCtx = PALETTE.detail(r.resetContext);
-    lines.push(`  ${label}  ${expected} ${delta} ${eq} ${current}  ${today}${detail}  ${resetRel} ${resetCtx}`.trimEnd());
+  for (const { label, equation, current, today, detail, reset } of rows) {
+    const plan = [
+      PALETTE.detail((equation?.expected ?? '').padStart(expectedW)),
+      chalk.hex(equation?.delta.hex ?? DETAIL_HEX)((equation?.delta.text ?? '').padStart(deltaW)),
+      PALETTE.detail(equation ? '=' : ' '),
+      chalk.hex(current.hex)(current.text.padStart(currentW)),
+    ].join(' ');
+    const cells = [PALETTE.label(label.padEnd(labelW)), plan];
+    if (todayW > 0) cells.push(PALETTE.label(today.padEnd(todayW)));
+    cells.push(chalk.hex(detail.hex)(detail.text.padEnd(detailW)));
+    cells.push(`${chalk.hex(reset.hex)(reset.relative.padEnd(relativeW))} ${PALETTE.detail(reset.context)}`);
+    lines.push(`  ${cells.join('  ')}`.trimEnd());
   }
-
-  const valueW = Math.max(0, ...extras.map(e => e.value.length));
-  for (const e of extras) {
-    const label = chalk.hex(LABEL_HEX)(e.label.padEnd(labelW));
-    const value = chalk.hex(e.percent === null ? LABEL_HEX : getColorForPercentage(e.percent))(e.value.padEnd(valueW));
-    lines.push(`  ${label}  ${value}  ${PALETTE.detail([e.note, e.until].filter(Boolean).join('; '))}`.trimEnd());
+  for (const { label, value, percent, note, until } of extras) {
+    const paint = percent === null ? PALETTE.label : chalk.hex(getColorForPercentage(percent));
+    const detail = PALETTE.detail([note, until].filter(Boolean).join('; '));
+    lines.push(`  ${PALETTE.label(label.padEnd(labelW))}  ${paint(value.padEnd(valueW))}  ${detail}`.trimEnd());
   }
-  for (const note of notes) lines.push(`  ${chalk.hex(note.tone === 'warn' ? WARN_HEX : DETAIL_HEX)(note.text)}`);
+  for (const note of notes) lines.push(`  ${noteText(note)}`);
   return lines;
+}
+
+export function noteText({ text, tone }: TableNote): string {
+  return (tone === 'warn' ? PALETTE.warn : PALETTE.detail)(text);
 }

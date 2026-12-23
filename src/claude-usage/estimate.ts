@@ -1,8 +1,10 @@
 /**
- * Decimal estimate of the account limits. The usage endpoint reports one decimal, and
+ * Decimal estimate of the account limits. The usage endpoints report one decimal, and
  * other sources only the whole percent, which is the ceiling of the true value. The
  * rest is predicted from the tokens logged locally, priced at API rates.
  */
+
+import { asNumber, asObject, asObjects, asTime, parseObject, type Json } from './json.ts';
 
 export interface TokenCounts {
   model: string;
@@ -75,51 +77,39 @@ export interface Observation {
   resetsAt: number | null;
 }
 
-function finite(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
-}
+const READING_SOURCES = new Set(['oauth', 'web', 'ccstatusline', 'desktop']);
 
-function isoMs(v: unknown): number | null {
-  if (typeof v !== 'string') return null;
-  const ms = Date.parse(v);
-  return Number.isNaN(ms) ? null : ms;
+type Reading = Omit<Observation, 'ts'>;
+
+/** The limits in a response of either endpoint. */
+function endpointReading(raw: Json, source: 'oauth' | 'web'): Reading | null {
+  const limits = asObjects(raw.limits);
+  const all = limits.find(l => l.kind === 'weekly_all');
+  const fable = limits.find(l => l.kind === 'weekly_scoped' && l.scope_key === 'fable');
+  const sevenDay = asObject(raw.seven_day);
+
+  const decimals = limits.map(l => asNumber(l.percent_precise)).filter(p => p !== null);
+  // claude.ai has filled the precise field with ceilings before, so there a decimal has to prove it.
+  const precise = asNumber(all?.percent_precise) !== null && (source === 'oauth' || decimals.some(p => !Number.isInteger(p)));
+  const percent = (l: Json | undefined) => (precise ? asNumber(l?.percent_precise) : null) ?? asNumber(l?.percent);
+
+  const weekly = percent(all) ?? asNumber(sevenDay?.utilization);
+  if (weekly === null) return null;
+  return { weekly, fable: percent(fable), precise, resetsAt: asTime(all?.resets_at) ?? asTime(sevenDay?.resets_at) };
 }
 
 /** Reads the limits out of a stored snapshot body; null when the source or shape is unusable. */
-export function observationOf(source: string, body: string): Omit<Observation, 'ts'> | null {
-  let raw: any;
-  try {
-    raw = JSON.parse(body);
-  } catch {
-    return null;
-  }
-  if (raw === null || typeof raw !== 'object') return null;
+export function observationOf(source: string, body: string): Reading | null {
+  // Snapshots of other kinds share the log, and most of them are not worth parsing.
+  if (!READING_SOURCES.has(source)) return null;
+  const raw = parseObject(body);
+  if (!raw) return null;
+  if (source === 'oauth' || source === 'web') return endpointReading(raw, source);
 
-  // claude.ai fills percent_precise with the whole percent, so only the token endpoint has decimals.
-  if (source === 'oauth' || source === 'web') {
-    const limits: any[] = Array.isArray(raw.limits) ? raw.limits : [];
-    const all = limits.find(l => l?.kind === 'weekly_all');
-    const fable = limits.find(l => l?.kind === 'weekly_scoped' && l?.scope_key === 'fable');
-    const precise = source === 'oauth' && finite(all?.percent_precise) !== null;
-    const weekly = (precise ? finite(all?.percent_precise) : null) ?? finite(all?.percent) ?? finite(raw.seven_day?.utilization);
-    if (weekly === null) return null;
-    return {
-      weekly,
-      fable: precise ? finite(fable?.percent_precise) ?? finite(fable?.percent) : finite(fable?.percent),
-      precise,
-      resetsAt: isoMs(all?.resets_at) ?? isoMs(raw.seven_day?.resets_at),
-    };
-  }
-  if (source === 'ccstatusline') {
-    const weekly = finite(raw.weeklyUsage);
-    if (weekly === null) return null;
-    return { weekly, fable: finite(raw.fableUsage), precise: false, resetsAt: isoMs(raw.weeklyResetAt) };
-  }
-  if (source === 'desktop') {
-    const weekly = finite(raw.sd);
-    return weekly === null ? null : { weekly, fable: null, precise: false, resetsAt: null };
-  }
-  return null;
+  const weekly = asNumber(source === 'desktop' ? raw.sd : raw.weeklyUsage);
+  if (weekly === null) return null;
+  if (source === 'desktop') return { weekly, fable: null, precise: false, resetsAt: null };
+  return { weekly, fable: asNumber(raw.fableUsage), precise: false, resetsAt: asTime(raw.weeklyResetAt) };
 }
 
 /** Weekly points per API dollar, by model family. */
@@ -128,12 +118,13 @@ export interface Rates {
   fable: number;
 }
 
+/** What a full Fable limit is of the weekly one, so a Fable dollar moves its own limit twice as far. */
+export const FABLE_SHARE_OF_WEEKLY = 0.5;
+
 // Measured on this account in December 2026: about 25 dollars of Opus and Sonnet per
 // weekly point, and Fable moving its own limit at least 1.5 times faster than its price.
 export const DEFAULT_RATES: Rates = { nonFable: 1 / 25, fable: 2 / 25 };
 
-/** The Fable limit is half the weekly one, so a Fable dollar moves it twice as far. */
-const FABLE_LIMIT_PER_WEEKLY = 2;
 const MIN_CALIBRATION_POINTS = 5;
 
 interface Point {
@@ -189,15 +180,15 @@ function countUntil(ts: Float64Array, at: number): number {
   return low;
 }
 
-function sumSpend(spend: Spend[], from: number, to: number, fable: boolean | null): number {
+/** Dollars after `from` up to `to`, of Fable or of everything else. */
+function sumSpend(spend: Spend[], from: number, to: number, fable: boolean): number {
   let totals = running.get(spend);
   if (!totals) running.set(spend, (totals = runningTotals(spend)));
   const a = countUntil(totals.ts, from);
   const b = countUntil(totals.ts, to);
   if (b <= a) return 0;
-  const own = totals.fable[b] - totals.fable[a];
-  const other = totals.other[b] - totals.other[a];
-  return fable === null ? own + other : fable ? own : other;
+  const sums = fable ? totals.fable : totals.other;
+  return sums[b] - sums[a];
 }
 
 /**
@@ -248,7 +239,7 @@ export function calibrate(obs: Observation[], spend: Spend[], fallback: Rates = 
   const split = (from: number, to: number) => ({ own: sumSpend(spend, from, to, true), other: sumSpend(spend, from, to, false) });
 
   const f = fit(obs, o => o.fable, split);
-  const fable = f && f.own > 0 ? f.points / FABLE_LIMIT_PER_WEEKLY / f.own : fallback.fable;
+  const fable = f && f.own > 0 ? (f.points * FABLE_SHARE_OF_WEEKLY) / f.own : fallback.fable;
 
   const w = fit(obs, o => o.weekly, split);
   const nonFablePoints = w ? w.points - fable * w.own : 0;
@@ -293,15 +284,22 @@ export interface Estimate {
   fable: number;
 }
 
-/** Best guess of the true limits at `now`, which may be a past moment. */
-export function estimate(obs: Observation[], spend: Spend[], rates: Rates, weekStart: number, now: number): Estimate {
+/** Best guess of the true limits at any moment of the week, for asking about many of them. */
+export function estimator(obs: Observation[], spend: Spend[], rates: Rates, weekStart: number): (at: number) => Estimate {
   const weeklyGain = (from: number, to: number) =>
     rates.nonFable * sumSpend(spend, from, to, false) + rates.fable * sumSpend(spend, from, to, true);
-  const fableGain = (from: number, to: number) => FABLE_LIMIT_PER_WEEKLY * rates.fable * sumSpend(spend, from, to, true);
-  return {
-    weekly: estimateSeries(series(obs, o => o.weekly), weeklyGain, weekStart, now),
-    fable: estimateSeries(series(obs, o => o.fable), fableGain, weekStart, now),
-  };
+  const fableGain = (from: number, to: number) => (rates.fable * sumSpend(spend, from, to, true)) / FABLE_SHARE_OF_WEEKLY;
+  const weekly = series(obs, o => o.weekly);
+  const fable = series(obs, o => o.fable);
+  return at => ({
+    weekly: estimateSeries(weekly, weeklyGain, weekStart, at),
+    fable: estimateSeries(fable, fableGain, weekStart, at),
+  });
+}
+
+/** The estimate at one moment, which may be a past one. */
+export function estimate(obs: Observation[], spend: Spend[], rates: Rates, weekStart: number, at: number): Estimate {
+  return estimator(obs, spend, rates, weekStart)(at);
 }
 
 export interface LimitReset {

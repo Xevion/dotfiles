@@ -21,7 +21,7 @@ export interface Menu {
 }
 
 /** Splits what one read returned into keys, so a held arrow or a paste is not one key. */
-export function splitKeys(chunk: string): string[] {
+function splitKeys(chunk: string): string[] {
   return chunk.match(/\x1B(?:\[[0-9;]*[A-Za-z~]|O[A-Za-z])|[\s\S]/gu) ?? [];
 }
 

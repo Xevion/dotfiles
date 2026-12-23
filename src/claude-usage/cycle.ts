@@ -1,8 +1,10 @@
+import { DAY_MS } from './time.ts';
+
 // Active hours model: 9 AM to 2 AM active, 2 AM to 9 AM sleep
 export const SLEEP_START_HOUR = 2;
 export const WAKE_HOUR = 9;
-export const SLEEP_HOURS_PER_DAY = 7;
-export const ACTIVE_HOURS_PER_DAY = 17;
+export const SLEEP_HOURS_PER_DAY = WAKE_HOUR - SLEEP_START_HOUR;
+export const ACTIVE_HOURS_PER_DAY = 24 - SLEEP_HOURS_PER_DAY;
 
 /**
  * Compute the offset (in fractional hours) into the current day-cycle.
@@ -48,5 +50,5 @@ export function elapsedActiveHoursBetween(start: Date, end: Date): number {
 
 /** Whole day-cycles from the one holding `start` to the one holding `end`. */
 export function cycleDaysBetween(start: Date, end: Date): number {
-  return Math.round((getCycleStart(end).getTime() - getCycleStart(start).getTime()) / 86_400_000);
+  return Math.round((getCycleStart(end).getTime() - getCycleStart(start).getTime()) / DAY_MS);
 }

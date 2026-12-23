@@ -1,10 +1,8 @@
 import { homedir } from 'os';
-import chalk from 'chalk';
-import { DEFAULT_RATES } from '../estimate.ts';
-import { FAMILIES, summarize, type HistoryBy } from '../history.ts';
-import { storedRates } from '../picture.ts';
-import { defaultStorePath, openStore } from '../store.ts';
-import { LABEL_HEX, PALETTE } from '../theme.ts';
+import { FAMILIES, historyStart, summarize, type HistoryBy } from '../history.ts';
+import { storedFit } from '../picture.ts';
+import { openDefaultStore } from '../store.ts';
+import { PALETTE } from '../theme.ts';
 
 export const HISTORY_DEFAULT_DAYS = 14;
 
@@ -16,12 +14,12 @@ export interface HistoryOptions {
 
 /** Logged spend at API prices, grouped by day, week, model or project. */
 export function runHistory({ by, days, all }: HistoryOptions): void {
-  const since = all ? 0 : Date.now() - days * 24 * 3600 * 1000;
+  const since = all ? 0 : historyStart(Date.now(), days);
 
-  const store = openStore(defaultStorePath());
+  const store = openDefaultStore();
   let groups;
   try {
-    groups = summarize(store.usageRows(since), by, storedRates(store) ?? DEFAULT_RATES, homedir());
+    groups = summarize(store.usageRows(since), by, storedFit(store).rates, homedir());
   } finally {
     store.close();
   }
@@ -42,6 +40,6 @@ export function runHistory({ by, days, all }: HistoryOptions): void {
   table.forEach((row, i) => {
     const cells = row.map((cell, c) => (c === 0 ? cell.padEnd(widths[c]) : cell.padStart(widths[c])));
     const line = cells.join('  ');
-    console.log(i === 0 || i === table.length - 1 ? PALETTE.header(line) : `${chalk.hex(LABEL_HEX)(cells[0])}  ${cells.slice(1).join('  ')}`);
+    console.log(i === 0 || i === table.length - 1 ? PALETTE.header(line) : `${PALETTE.label(cells[0])}  ${cells.slice(1).join('  ')}`);
   });
 }

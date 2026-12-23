@@ -35,6 +35,8 @@ export interface Store {
   /** How far a source was read, or null when it never was. */
   mark(key: string): number | null;
   setMark(key: string, value: number): void;
+  /** Set a mark nobody has set yet; false when another process was first. */
+  claim(key: string, value: number): boolean;
   clearMark(key: string): void;
   usageRows(since?: number): UsageRow[];
   /** Append a raw API response, or extend the previous row when the body is unchanged. */
@@ -98,6 +100,19 @@ function readCompleteLines(path: string, offset: number): { text: string; next: 
     return { text: buf.toString('utf8', 0, end), next: from + end + 1 };
   } finally {
     closeSync(fd);
+  }
+}
+
+export function openDefaultStore(): Store {
+  return openStore(defaultStorePath());
+}
+
+/** The log for a display, which can do without one. */
+export function tryOpenDefaultStore(): Store | null {
+  try {
+    return openDefaultStore();
+  } catch {
+    return null;
   }
 }
 
@@ -165,6 +180,16 @@ export function openStore(path: string): Store {
   });
   const ingestLines = db.transaction(storeLines);
 
+  const recordSnapshot = db.transaction((source: string, body: string, ts: number): void => {
+    const last = lastSnapshot.get(source);
+    if (last && last.body === body) {
+      // Importers can deliver samples out of order.
+      db.run('update snapshot set last_seen = max(last_seen, ?) where id = ?', [ts, last.id]);
+    } else {
+      db.run('insert into snapshot (source, first_seen, last_seen, body) values (?, ?, ?, ?)', [source, ts, ts, body]);
+    }
+  });
+
   const toSnapshot = (r: { first_seen: number; last_seen: number; body: string }): Snapshot => ({
     firstSeen: r.first_seen,
     lastSeen: r.last_seen,
@@ -189,6 +214,9 @@ export function openStore(path: string): Store {
     setMark(key, value) {
       setCursor.run(key, value);
     },
+    claim(key, value) {
+      return db.run('insert into cursor (path, offset) values (?, ?) on conflict (path) do nothing', [key, value]).changes === 1;
+    },
     clearMark(key) {
       db.run('delete from cursor where path = ?', [key]);
     },
@@ -211,12 +239,7 @@ export function openStore(path: string): Store {
         }));
     },
     recordSnapshot(source, body, ts) {
-      const last = lastSnapshot.get(source);
-      if (last && last.body === body) {
-        db.run('update snapshot set last_seen = ? where id = ?', [ts, last.id]);
-      } else {
-        db.run('insert into snapshot (source, first_seen, last_seen, body) values (?, ?, ?, ?)', [source, ts, ts, body]);
-      }
+      recordSnapshot.immediate(source, body, ts);
     },
     snapshots(source) {
       return db

@@ -2,25 +2,25 @@
 
 import { elapsedActiveHoursBetween } from './cycle.ts';
 
-export interface Promo {
+interface Promo {
   from: number;
   to: number;
   /** What a unit of usage counts for while it runs. */
   factor: number;
 }
 
-export const PROMOS: readonly Promo[] = [
+const PROMOS: readonly Promo[] = [
   { from: Date.parse('2026-12-21T19:00:00Z'), to: Date.parse('2027-01-04T00:00:00Z'), factor: 0.5 },
 ];
-
-/** What usage at `ts` counts for against the limits, 1 at the usual rate. */
-export function usageWeight(ts: number): number {
-  return PROMOS.find(p => ts >= p.from && ts < p.to)?.factor ?? 1;
-}
 
 /** The promotion running at `ts`, when there is one. */
 export function promoAt(ts: number): Promo | null {
   return PROMOS.find(p => ts >= p.from && ts < p.to) ?? null;
+}
+
+/** What usage at `ts` counts for against the limits, 1 at the usual rate. */
+export function usageWeight(ts: number): number {
+  return promoAt(ts)?.factor ?? 1;
 }
 
 /**

@@ -8,6 +8,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
 import type { Store } from './store.ts';
+import { DAY_MS } from './time.ts';
 
 const STATUSLINE_CACHE_DIR = join(homedir(), '.cache', 'ccstatusline');
 const DESKTOP_HISTORY = join(homedir(), '.config', 'Claude', 'plan-usage-history.json');
@@ -17,7 +18,12 @@ const PROJECTS_ROOT = join(homedir(), '.claude', 'projects');
 const TRANSCRIPT_PATTERNS = ['*/*.jsonl', '*/*/subagents/*.jsonl'];
 const SCAN_MARK = 'scan:transcripts';
 const SCAN_OVERLAP_MS = 60_000;
-const FIRST_SCAN_REACH_MS = 86_400_000;
+const FIRST_SCAN_REACH_MS = DAY_MS;
+
+/** Whether a file vanished or is closed to us, as opposed to the log refusing what it held. */
+function isUnreadable(error: unknown): boolean {
+  return ['ENOENT', 'EACCES', 'EPERM'].includes((error as NodeJS.ErrnoException)?.code ?? '');
+}
 
 /** Ingests every transcript modified at or after `since`; 0 reads them all. */
 export function ingestTranscripts(store: Store, since: number, root: string = PROJECTS_ROOT): { files: number; messages: number } {
@@ -27,9 +33,13 @@ export function ingestTranscripts(store: Store, since: number, root: string = PR
   for (const pattern of TRANSCRIPT_PATTERNS) {
     for (const rel of new Bun.Glob(pattern).scanSync(root)) {
       const path = join(root, rel);
-      if (since > 0 && statSync(path).mtimeMs < since) continue;
-      files++;
-      messages += store.ingestTranscript(path);
+      try {
+        if (since > 0 && statSync(path).mtimeMs < since) continue;
+        messages += store.ingestTranscript(path);
+        files++;
+      } catch (error) {
+        if (!isUnreadable(error)) throw error;
+      }
     }
   }
   return { files, messages };
@@ -46,7 +56,7 @@ export function ingestRecentTranscripts(store: Store, now: number = Date.now(), 
 }
 
 /** The newest usage file the statusline wrote; its mtime is when the limits were read. */
-export function importStatuslineCache(store: Store, dir: string = STATUSLINE_CACHE_DIR): void {
+function importStatuslineCache(store: Store, dir: string = STATUSLINE_CACHE_DIR): void {
   if (!existsSync(dir)) return;
   let newest: { path: string; mtime: number } | null = null;
   for (const name of readdirSync(dir)) {
@@ -61,7 +71,7 @@ export function importStatuslineCache(store: Store, dir: string = STATUSLINE_CAC
 }
 
 /** Samples the desktop app took since the last import. */
-export function importDesktopHistory(store: Store, path: string = DESKTOP_HISTORY): void {
+function importDesktopHistory(store: Store, path: string = DESKTOP_HISTORY): void {
   if (!existsSync(path)) return;
   let samples: unknown;
   try {
@@ -85,6 +95,12 @@ export function importLocalReadings(store: Store): void {
       // A source that cannot be read is only a missing data point.
     }
   }
+}
+
+/** Logs what is new on disk: transcripts, then the readings other programs took. */
+export function syncLocal(store: Store): void {
+  ingestRecentTranscripts(store);
+  importLocalReadings(store);
 }
 
 const LINE_BATCH = 2000;

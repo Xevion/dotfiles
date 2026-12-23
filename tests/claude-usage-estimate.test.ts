@@ -212,7 +212,7 @@ describe('latestReset', () => {
   });
 });
 
-test('a claude.ai reading is a whole-percent ceiling even though it fills percent_precise', () => {
+test('a claude.ai reading whose percents are all whole is taken as ceilings, though it fills percent_precise', () => {
   const body = JSON.stringify({
     limits: [
       { kind: 'weekly_all', percent: 3, percent_precise: 3, resets_at: '2026-12-28T16:00:00+00:00' },
@@ -221,4 +221,14 @@ test('a claude.ai reading is a whole-percent ceiling even though it fills percen
   });
   expect(observationOf('web', body)).toEqual({ weekly: 3, fable: 6, precise: false, resetsAt: Date.parse('2026-12-28T16:00:00+00:00') });
   expect(observationOf('web', '{"maple_sundial":null}')).toBeNull();
+});
+
+test('a claude.ai reading with a decimal anywhere is precise throughout', () => {
+  const body = JSON.stringify({
+    limits: [
+      { kind: 'weekly_all', percent: 36, percent_precise: 36, resets_at: null },
+      { kind: 'weekly_scoped', scope_key: 'fable', percent: 19, percent_precise: 18.8 },
+    ],
+  });
+  expect(observationOf('web', body)).toEqual({ weekly: 36, fable: 18.8, precise: true, resetsAt: null });
 });

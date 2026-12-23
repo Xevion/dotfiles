@@ -313,10 +313,10 @@ describe("buildDisplayWindows (/api/oauth/usage parsing + drift handling)", () =
     const byLabel = Object.fromEntries(windows.map(w => [w.label, w]));
 
     expect(windows.length).toBe(4); // Hourly, Weekly, Weekly - Fable, Nimbus Quill (new)
-    expect(byLabel["Hourly (5h)"]).toMatchObject({ percent: 25, kind: "5h", known: true });
-    expect(byLabel["Weekly (7d)"]).toMatchObject({ percent: 94, kind: "7d", known: true, severity: "critical" });
-    expect(byLabel["Weekly — Fable (7d)"]).toMatchObject({ percent: 23, kind: "7d", known: true });
-    expect(byLabel["Nimbus Quill (new)"]).toMatchObject({ percent: 0, kind: null, known: false, resetTimestamp: null });
+    expect(byLabel["Hourly (5h)"]).toMatchObject({ percent: 25, kind: "5h" });
+    expect(byLabel["Weekly (7d)"]).toMatchObject({ percent: 94, kind: "7d", severity: "critical" });
+    expect(byLabel["Weekly Fable (7d)"]).toMatchObject({ percent: 23, kind: "7d" });
+    expect(byLabel["Nimbus Quill (new)"]).toMatchObject({ percent: 0, kind: null, resetsAt: null });
   });
 
   test("empty object yields zero windows instead of throwing", () => {
@@ -340,8 +340,8 @@ describe("buildDisplayWindows (/api/oauth/usage parsing + drift handling)", () =
         "not an object",
         42,
         null,
-        { kind: "session" }, // missing percent — should be skipped
-        { kind: "session", percent: "not a number" }, // wrong type — should be skipped
+        { kind: "session" }, // missing percent, should be skipped
+        { kind: "session", percent: "not a number" }, // wrong type, should be skipped
         { kind: "session", percent: 5, resets_at: "2026-08-16T19:09:59Z" }, // valid
       ],
     };
@@ -359,7 +359,7 @@ describe("buildDisplayWindows (/api/oauth/usage parsing + drift handling)", () =
     };
     const windows = buildDisplayWindows(raw);
     expect(windows.length).toBe(1);
-    expect(windows[0]).toMatchObject({ label: "Monthly All (new)", percent: 12, kind: null, known: false });
+    expect(windows[0]).toMatchObject({ label: "Monthly All (new)", percent: 12, kind: null });
   });
 
   test("weekly_scoped without a model scope falls back to a generic label", () => {
@@ -369,7 +369,7 @@ describe("buildDisplayWindows (/api/oauth/usage parsing + drift handling)", () =
       ],
     };
     const windows = buildDisplayWindows(raw);
-    expect(windows[0].label).toBe("Weekly — Scoped (7d)");
+    expect(windows[0].label).toBe("Weekly Scoped (7d)");
   });
 
   test("entirely garbage top-level values (non-objects, arrays) are ignored, not thrown", () => {

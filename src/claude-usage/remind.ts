@@ -1,10 +1,11 @@
 /** Desktop reminders to spend a held reset, each sent once. */
 
+import { clock } from './format.ts';
+import { heldResets } from './grants.ts';
 import type { Picture } from './picture.ts';
 import { dueReset, expiring } from './plan.ts';
-import { savedPlan, storedGrants } from './planstate.ts';
+import { savedPlan, storedGrants } from './savedplan.ts';
 import type { Store } from './store.ts';
-import { heldResets } from './web.ts';
 
 export interface Reminder {
   /** Names the reminder in the log so it is not sent twice. */
@@ -25,10 +26,9 @@ export function pendingReminder(store: Store, picture: Picture | null, now: numb
   const candidates: Reminder[] = [];
 
   if (full?.expiresAt && expiring(plan, full, now)) {
-    const at = new Date(full.expiresAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
     candidates.push({
       mark: `plan:expiring:${full.id}`,
-      title: `Claude full reset expires ${at}`,
+      title: `Claude full reset expires ${clock(full.expiresAt)}`,
       body: `Unused so far. It returns about ${Math.round(weekly)} points now. ${WHERE}`,
     });
   }

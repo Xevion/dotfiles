@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { stripVTControlCharacters } from 'util';
 import { inflateSync } from 'zlib';
-import { forecastAt, framed, paceAt, plotCells, plotSvg, usedAt, type Trace } from '../src/claude-usage/chart.ts';
+import { forecastAt, framed, paceAt, plotCells, plotSvg, usedAt } from '../src/claude-usage/chart.ts';
 import { detectTier, imageEscape, straightAlpha } from '../src/claude-usage/graphics.ts';
 import { octant } from '../src/claude-usage/octants.ts';
 import { screenRows } from '../src/claude-usage/panel.ts';
+import type { Trace } from '../src/claude-usage/trace.ts';
 
 const DAY = 86_400_000;
 const start = new Date(2026, 11, 21, 10).getTime();

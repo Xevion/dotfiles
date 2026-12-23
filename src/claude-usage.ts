@@ -11,9 +11,9 @@ import { runIngest } from './claude-usage/commands/ingest.ts';
 import { runOverlay } from './claude-usage/commands/overlay.ts';
 import { runPlan, type PlanOptions } from './claude-usage/commands/plan.ts';
 import { runRefresh } from './claude-usage/commands/refresh.ts';
-import { main } from './claude-usage/commands/show.ts';
+import { runShow } from './claude-usage/commands/show.ts';
+import { setVerbose } from './claude-usage/debug.ts';
 import { TIERS, type Tier } from './claude-usage/graphics.ts';
-import { options } from './claude-usage/options.ts';
 import { STRATEGIES, type Strategy } from './claude-usage/plan.ts';
 
 function positiveInt(value: string): number {
@@ -26,13 +26,8 @@ function cli(): Command {
   const program = new Command('claude-usage')
     .description('Claude account limits against an even weekly plan, with local token-based estimates.')
     .option('-v, --verbose', 'print the requests and raw responses')
-    .option('--legacy', 'read the limits from a one-token message probe instead of the usage endpoint')
-    .hook('preAction', (_root, cmd) => {
-      const opts = cmd.optsWithGlobals();
-      options.verbose = Boolean(opts.verbose);
-      options.legacy = Boolean(opts.legacy);
-    })
-    .action(() => main());
+    .hook('preAction', (_root, cmd) => setVerbose(Boolean(cmd.optsWithGlobals().verbose)))
+    .action(() => runShow());
 
   program
     .command('overlay')

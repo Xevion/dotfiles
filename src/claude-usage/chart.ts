@@ -1,33 +1,16 @@
 /** The week as a chart: geometry shared by the image and the character renderings. */
 
 import chalk from 'chalk';
+import { hourLabel, weekday } from './format.ts';
 import { octant } from './octants.ts';
-import { expectedPercent, type Baseline } from './pace.ts';
-import { DETAIL_HEX } from './theme.ts';
+import { expectedPercent } from './pace.ts';
+import { ACCENT_HEX, PALETTE } from './theme.ts';
+import type { Trace } from './trace.ts';
 
-export const USED_HEX = '#A4D6D7';
-export const PACE_HEX = '#8B93A1';
-export const FORECAST_HEX = '#E8D4A2';
+const USED_HEX = '#A4D6D7';
+const PACE_HEX = '#8B93A1';
+const FORECAST_HEX = ACCENT_HEX;
 const GRID_HEX = '#4B5563';
-
-export interface Trace {
-  weekStart: number;
-  resetAt: number;
-  now: number;
-  /** Estimated weekly percent over the week so far, oldest first, ending at `now`. */
-  points: { t: number; percent: number }[];
-  /** Set when a reset was spent this week: the plan restarts from it. */
-  baseline: Baseline | null;
-  /** Where the week ends at the pace so far, once there is enough of it to judge. */
-  forecast: { landing: number; exhaustAt: number | null } | null;
-  /** The rest of the week under a chosen plan, drawn in place of the forecast. */
-  plan?: {
-    label: string;
-    path: { t: number; percent: number }[];
-    /** When the plan has the limit used up and reset: the pace reaches 100 there and starts over. */
-    resetAt: number | null;
-  };
-}
 
 export type CellStyle = 'octant' | 'braille' | 'block';
 
@@ -35,13 +18,9 @@ const clamp = (v: number) => Math.min(100, Math.max(0, v));
 
 /** The estimate at `t`, held between samples; null after `now`. */
 export function usedAt(trace: Trace, t: number): number | null {
-  if (t > trace.now || trace.points.length === 0) return null;
-  let value = trace.points[0].percent;
-  for (const p of trace.points) {
-    if (p.t > t) break;
-    value = p.percent;
-  }
-  return clamp(value);
+  if (t > trace.now) return null;
+  const at = trace.points.findLast(p => p.t <= t) ?? trace.points[0];
+  return at ? clamp(at.percent) : null;
 }
 
 export function paceAt(trace: Trace, t: number): number {
@@ -77,30 +56,28 @@ const BRAILLE_BITS = [
 type Layer = 'used' | 'forecast' | 'pace';
 const LAYER_HEX: Record<Layer, string> = { used: USED_HEX, forecast: FORECAST_HEX, pace: PACE_HEX };
 
-/**
- * The plot as rows of characters, `cols` wide. Octants fill the area under the usage
- * line at two by four dots a cell, braille draws the lines alone at the same grain,
- * and blocks draw one bar a column in eighths of a row.
- */
-export function plotCells(trace: Trace, cols: number, rows: number, style: CellStyle): string[] {
+/** One bar a column in eighths of a row, with the pace as dots. */
+function plotBlocks(trace: Trace, cols: number, rows: number): string[] {
   const span = trace.resetAt - trace.weekStart;
-  if (style === 'block') {
-    const grid = Array.from({ length: rows }, () => Array<string>(cols).fill(' '));
-    for (let c = 0; c < cols; c++) {
-      const t = trace.weekStart + ((c + 0.5) / cols) * span;
-      const used = usedAt(trace, t);
-      const paceRow = rows - 1 - Math.min(rows - 1, Math.floor((paceAt(trace, t) / 100) * rows));
-      grid[paceRow][c] = chalk.hex(PACE_HEX)('\u00B7');
-      if (used === null) continue;
-      const eighths = Math.max(1, Math.round((used / 100) * rows * 8));
-      for (let r = 0; r < rows; r++) {
-        const fill = Math.min(8, eighths - (rows - 1 - r) * 8);
-        if (fill > 0) grid[r][c] = chalk.hex(USED_HEX)(String.fromCodePoint(0x2580 + fill));
-      }
+  const grid = Array.from({ length: rows }, () => Array<string>(cols).fill(' '));
+  for (let c = 0; c < cols; c++) {
+    const t = trace.weekStart + ((c + 0.5) / cols) * span;
+    const paceRow = rows - 1 - Math.min(rows - 1, Math.floor((paceAt(trace, t) / 100) * rows));
+    grid[paceRow][c] = chalk.hex(PACE_HEX)('\u00B7');
+    const used = usedAt(trace, t);
+    if (used === null) continue;
+    const eighths = Math.max(1, Math.round((used / 100) * rows * 8));
+    for (let r = 0; r < rows; r++) {
+      const fill = Math.min(8, eighths - (rows - 1 - r) * 8);
+      if (fill > 0) grid[r][c] = chalk.hex(USED_HEX)(String.fromCodePoint(0x2580 + fill));
     }
-    return grid.map(r => r.join(''));
   }
+  return grid.map(r => r.join(''));
+}
 
+/** The lines as a grid of dots, two by four to a cell; `filled` colors in the area under the usage. */
+function plotDots(trace: Trace, cols: number, rows: number, filled: boolean): (Layer | null)[][] {
+  const span = trace.resetAt - trace.weekStart;
   const width = cols * 2;
   const height = rows * 4;
   const dots: (Layer | null)[][] = Array.from({ length: height }, () => Array<Layer | null>(width).fill(null));
@@ -118,12 +95,23 @@ export function plotCells(trace: Trace, cols: number, rows: number, style: CellS
     const used = usedAt(trace, t);
     if (used === null) continue;
     const y = yOf(used);
-    // Octants fill down to the axis; braille joins this column to the last so a jump leaves no gap.
-    const until = style === 'octant' ? height - 1 : Math.max(y, lastUsed ?? y);
-    for (let fill = Math.min(y, lastUsed ?? y); fill <= until; fill++) if (fill >= y || style === 'braille') put(x, fill, 'used');
+    // A bare line is joined to the last column, so a jump leaves no gap.
+    const from = filled ? y : Math.min(y, lastUsed ?? y);
+    const until = filled ? height - 1 : Math.max(y, lastUsed ?? y);
+    for (let dot = from; dot <= until; dot++) put(x, dot, 'used');
     lastUsed = y;
   }
+  return dots;
+}
 
+/**
+ * The plot as rows of characters, `cols` wide. Octants fill the area under the usage
+ * line at two by four dots a cell, braille draws the lines alone at the same grain,
+ * and blocks draw one bar a column in eighths of a row.
+ */
+export function plotCells(trace: Trace, cols: number, rows: number, style: CellStyle): string[] {
+  if (style === 'block') return plotBlocks(trace, cols, rows);
+  const dots = plotDots(trace, cols, rows, style === 'octant');
   const lines: string[] = [];
   for (let r = 0; r < rows; r++) {
     let line = '';
@@ -158,7 +146,7 @@ export function plotSvg(trace: Trace, width: number, height: number): string {
   const times = Array.from({ length: steps + 1 }, (_, i) => trace.weekStart + (i / steps) * span);
 
   const pace = times.map(t => `${x(t)},${y(paceAt(trace, t))}`).join(' ');
-  const used = [...trace.points.filter(p => p.t >= trace.weekStart && p.t <= trace.now)];
+  const used = trace.points.filter(p => p.t >= trace.weekStart && p.t <= trace.now);
   const usedLine = used.map(p => `${x(p.t)},${y(clamp(p.percent))}`).join(' ');
   const current = usedAt(trace, trace.now) ?? 0;
   const ahead = times.filter(t => t > trace.now).map(t => [t, forecastAt(trace, t)] as const).filter(([, v]) => v !== null);
@@ -189,7 +177,7 @@ export const GUTTER = 4;
 /** Lines under the plot: the day axis and the legend. */
 export const FOOT_LINES = 2;
 
-const dim = chalk.hex(DETAIL_HEX);
+const dim = PALETTE.detail;
 
 /** Plot rows with the percent scale on their left, then the day axis and the legend. */
 export function framed(trace: Trace, plot: string[], cols: number): string[] {
@@ -200,9 +188,8 @@ export function framed(trace: Trace, plot: string[], cols: number): string[] {
   const axis = Array<string>(cols).fill(' ');
   for (let d = 0; d < 7; d++) {
     const at = trace.weekStart + (d / 7) * (trace.resetAt - trace.weekStart);
-    const name = new Date(at).toLocaleDateString('en-US', { weekday: 'short' });
     const start = Math.round((d / 7) * cols);
-    [...name].forEach((ch, i) => {
+    [...weekday(at)].forEach((ch, i) => {
       if (start + i < cols) axis[start + i] = ch;
     });
   }
@@ -218,7 +205,7 @@ export function framed(trace: Trace, plot: string[], cols: number): string[] {
     legend.push(chalk.hex(FORECAST_HEX)(`${trace.plan.label}: ends the week at ${end.toFixed(0)}%`));
   } else if (trace.forecast) {
     const out = trace.forecast.exhaustAt;
-    const when = out === null ? `ends the week at ${trace.forecast.landing.toFixed(0)}%` : `out ${new Date(out).toLocaleDateString('en-US', { weekday: 'short' })} ${new Date(out).toLocaleTimeString('en-US', { hour: 'numeric' })}`;
+    const when = out === null ? `ends the week at ${trace.forecast.landing.toFixed(0)}%` : `out ${hourLabel(out)}`;
     legend.push(chalk.hex(FORECAST_HEX)(`at this rate ${when}`));
   }
   lines.push(' '.repeat(GUTTER) + legend.join(dim('  \u00B7  ')));

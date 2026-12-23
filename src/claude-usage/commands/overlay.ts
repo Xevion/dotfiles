@@ -1,35 +1,26 @@
 import { openSync } from 'fs';
 import { ReadStream } from 'tty';
-import chalk from 'chalk';
-import stringWidth from 'string-width';
-import { FOOT_LINES, type Trace } from '../chart.ts';
-import { CHART_IMAGE_ID, MIN_PLOT_ROWS, PLOT_ROWS, chartBlock, type ChartBlock } from '../chartview.ts';
-import { DEFAULT_RATES } from '../estimate.ts';
+import { CHART_IMAGE_ID, chartBlock, type ChartBlock } from '../chartview.ts';
+import { storedFrame, usageFrames, type Frame } from '../frames.ts';
 import { deleteEscape, detectTier } from '../graphics.ts';
-import { accepted, press, type Controls, type Effect, type Mode } from '../keys.ts';
-import { compose, moveTo, origin, panelLines, screenRows } from '../panel.ts';
-import { loadPicture, loadTrace, storedRates } from '../picture.ts';
-import { choose, planState, savePlan, withPlan, type PlanState } from '../planstate.ts';
-import { planLines } from '../planview.ts';
-import { heldLines, limitLines } from '../summary.ts';
-import { DETAIL_HEX, PALETTE } from '../theme.ts';
+import { accepted, press, type Effect } from '../keys.ts';
+import { chartedPlan, contentWidth, footer, highlighted, INITIAL, layOut, menuOf, paint, plotRows, type Layout, type OverlayState, type Size } from '../overlayview.ts';
+import { moveTo, screenRows } from '../panel.ts';
+import { loadPicture, type Picture } from '../picture.ts';
+import { choose, planState, withPlan } from '../planstate.ts';
+import { savePlan } from '../savedplan.ts';
+import { SPINNER } from '../screen.ts';
+import { tryOpenDefaultStore } from '../store.ts';
+import { PALETTE } from '../theme.ts';
+import { loadTrace } from '../trace.ts';
 import { refreshApart } from '../update.ts';
-import { webRows } from '../view.ts';
-import { SPINNER, openDefaultStore, usageFrames, type Frame } from './show.ts';
+import { errorLines } from '../view.ts';
 
 const HIDE_CURSOR = '\x1B[?25l\x1B[?7l';
 const SHOW_CURSOR = '\x1B[?7h\x1B[?25h';
-const MAX_WIDTH = 92;
-const MIN_CHART_WIDTH = 56;
-// Two borders, the footer and the blank line above it.
-const FRAME_ROWS = 4;
 const SETTINGS_URL = 'https://claude.ai/settings/usage';
 
-const HINTS: Record<Mode, string> = {
-  view: 'q close',
-  plans: '\u2191\u2193 choose   enter save   n add note   o open claude.ai   esc back',
-  note: 'enter save plan with note   esc back',
-};
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'unknown error');
 
 /** The terminal itself, since stdin carries the captured screen. */
 function openKeyboard(): ReadStream {
@@ -37,6 +28,147 @@ function openKeyboard(): ReadStream {
   input.setRawMode(true);
   input.setEncoding('utf8');
   return input;
+}
+
+class Overlay {
+  private readonly store = tryOpenDefaultStore();
+  private readonly tier = detectTier(process.env, process.stdout.isTTY === true);
+  private state: OverlayState = INITIAL;
+  private chart: ChartBlock | null = null;
+  private drawn: Layout | null = null;
+  private spinning: ReturnType<typeof setInterval> | undefined;
+  /** Counts updates, so a chart overtaken by a newer change while it rendered is dropped. */
+  private latest = 0;
+
+  constructor(private readonly background: string[]) {}
+
+  private set(change: Partial<OverlayState>): void {
+    this.state = { ...this.state, ...change };
+  }
+
+  private size(): Size {
+    return { cols: process.stdout.columns ?? 80, rows: process.stdout.rows ?? 24 };
+  }
+
+  draw(): void {
+    const size = this.size();
+    this.drawn = layOut(this.state, this.chart, size, Date.now());
+    process.stdout.write(paint(this.background, this.drawn, this.chart, size));
+  }
+
+  /** Redraws with a chart that fits the state. */
+  async update(): Promise<void> {
+    const mine = ++this.latest;
+    const { trace, plans } = this.state;
+    const size = this.size();
+    const rows = trace ? plotRows(this.state, size, Date.now()) : 0;
+    const next =
+      trace && rows > 0
+        ? await chartBlock(withPlan(trace, plans, chartedPlan(this.state)?.strategy), contentWidth(size), this.tier, rows).catch(() => null)
+        : null;
+    if (mine !== this.latest) return;
+    this.chart = next;
+    this.draw();
+  }
+
+  /** Works the plans out again for a picture, keeping the highlight where the mode wants it. */
+  private loadPlans(picture: Picture | null): void {
+    if (!this.store) return;
+    const { frame, controls } = this.state;
+    const plans = planState(this.store, picture, Date.now());
+    const mode = plans ? controls.mode : 'view';
+    // Opening the menu starts on the saved plan, or the suggested one.
+    const want = mode === 'view' ? (plans?.saved?.strategy ?? plans?.recommended) : highlighted(this.state)?.strategy;
+    const selected = Math.max(0, plans?.outcomes.findIndex(o => o.strategy === want) ?? 0);
+    this.set({ frame: frame && { ...frame, picture }, plans, controls: { ...controls, mode, selected } });
+  }
+
+  private run(effect: Exclude<Effect, 'close'>): void {
+    if (effect === 'open') {
+      Bun.spawn(['xdg-open', SETTINGS_URL], { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }).unref();
+      return;
+    }
+    const { plans, controls } = this.state;
+    const strategy = highlighted(this.state)?.strategy;
+    if (!this.store || !plans || !strategy) return;
+    const now = Date.now();
+    if (effect === 'save') choose(this.store, plans, strategy, controls.draft.trim(), now);
+    else savePlan(this.store, null, now);
+    // Saving or clearing a plan moves the pace the limits are drawn against.
+    this.loadPlans(loadPicture(this.store, now));
+  }
+
+  /** Acts on what one read of the keyboard returned; true when that closes the overlay. */
+  type(chunk: string): boolean {
+    const before = this.state.controls;
+    let acted = false;
+    for (const key of accepted(chunk, before.mode)) {
+      const { state: controls, effect } = press(this.state.controls, key, menuOf(this.state));
+      this.set({ controls });
+      if (effect === 'close') return true;
+      if (!effect) continue;
+      acted = true;
+      this.set({ problem: '' });
+      try {
+        this.run(effect);
+      } catch (error) {
+        this.set({ problem: `not saved: ${messageOf(error)}` });
+      }
+    }
+    const { controls, frame } = this.state;
+    if (!acted && controls === before) return false;
+    // Leaving without saving forgets where the highlight was.
+    if (!acted && controls.mode === 'view') this.loadPlans(frame?.picture ?? null);
+    void this.update();
+    return false;
+  }
+
+  /** Rewrites only the footer, so the image is not sent again per tick. */
+  private spin(): void {
+    const at = this.drawn?.footer;
+    if (at) process.stdout.write(moveTo(at.row, at.col) + footer(this.state, contentWidth(this.size())));
+  }
+
+  private settle(): void {
+    clearInterval(this.spinning);
+    this.set({ spinner: '' });
+  }
+
+  private async show(frame: Frame): Promise<void> {
+    this.settle();
+    this.set({ frame, trace: this.store && loadTrace(this.store, Date.now()) });
+    this.loadPlans(frame.picture);
+    if (!frame.final) {
+      let tick = 0;
+      this.set({ spinner: SPINNER.frames[0] });
+      this.spinning = setInterval(() => {
+        this.set({ spinner: SPINNER.frames[++tick % SPINNER.frames.length] });
+        this.spin();
+      }, SPINNER.interval);
+    }
+    await this.update();
+  }
+
+  async load(): Promise<void> {
+    try {
+      const stored = this.store && storedFrame(this.store, Date.now());
+      if (!stored) {
+        // The first answer is a request away, so the panel says so.
+        this.set({ message: [PALETTE.detail('Fetching usage data...')] });
+        this.draw();
+      }
+      for await (const frame of usageFrames(this.store, stored, refreshApart)) await this.show(frame);
+    } catch (error) {
+      this.settle();
+      this.set(this.state.frame ? { problem: messageOf(error).split('\n')[0] } : { message: errorLines(messageOf(error)) });
+      await this.update();
+    }
+  }
+
+  close(): void {
+    this.settle();
+    this.latest++;
+  }
 }
 
 /**
@@ -48,179 +180,19 @@ function openKeyboard(): ReadStream {
 export async function runOverlay(): Promise<void> {
   const input = openKeyboard();
   process.stdout.write(HIDE_CURSOR);
-  const background = process.stdin.isTTY ? [] : screenRows(await Bun.stdin.text());
-  const tier = detectTier(process.env, process.stdout.isTTY === true);
-  const store = openDefaultStore();
-
-  let frame: Frame | null = null;
-  let failure: string[] = [];
-  let chart: ChartBlock | null = null;
-  let trace: Trace | null = null;
-  let plans: PlanState | null = null;
-  let controls: Controls = { mode: 'view', selected: 0, draft: '' };
-  let problem = '';
-  let spinner = '';
-
-  const cols = () => process.stdout.columns ?? 80;
-  const rows = () => process.stdout.rows ?? 24;
-  const width = () => Math.min(MAX_WIDTH, cols() - 4);
-  const highlighted = () => plans?.outcomes[controls.selected];
-  const savedIndex = () => plans?.outcomes.findIndex(o => o.strategy === plans?.saved?.strategy) ?? -1;
-
-  const top = (): string[] => (frame ? limitLines(frame.raw, frame.picture, width()) : failure);
-
-  /** What the panel ends with: what is held, or the menu of plans. */
-  const bottom = (): string[] => {
-    if (!frame) return [];
-    if (controls.mode === 'view' || !plans) return heldLines(webRows(frame.web, frame.picture, frame.webStaleMs, frame.raw), plans, width());
-    const draft = controls.mode === 'note' ? controls.draft : null;
-    return planLines(plans, { selected: highlighted()?.strategy, draft, width: width() });
-  };
-
-  const footer = (): string => {
-    const clear = controls.mode === 'plans' && plans?.saved ? '   x clear' : '';
-    const left = problem ? PALETTE.error(problem) : PALETTE.detail((controls.mode === 'view' && plans ? 'p plans   ' : '') + HINTS[controls.mode] + clear);
-    const right = PALETTE.detail(spinner ? `${spinner} updating` : (frame?.status ?? ''));
-    const gap = Math.max(3, width() - stringWidth(left) - stringWidth(right));
-    return left + ' '.repeat(gap) + right;
-  };
-  const clip = (line: string) => Bun.sliceAnsi(line, 0, width());
-
-  const panel = (): { box: string[]; chartRow: number } => {
-    const head = top();
-    const tail = bottom();
-    const content = [...head, ...(chart ? ['', ...chart.lines] : []), ...(tail.length > 0 ? ['', ...tail] : [])];
-    return { box: panelLines(content.map(clip), 'Claude usage', clip(footer())), chartRow: head.length + 1 };
-  };
-
-  const draw = () => {
-    if (!frame && failure.length === 0) {
-      process.stdout.write(compose(background, [], cols(), rows()));
-      return;
-    }
-    const { box, chartRow } = panel();
-    let out = compose(background, box, cols(), rows());
-    const at = origin(box, cols(), rows());
-    if (chart?.image && at.top + box.length <= rows()) {
-      // A border row above the content; a border and a pad column left of it.
-      out += moveTo(at.top + 1 + chartRow + chart.image.row, at.left + 2 + chart.image.col) + chart.image.escape;
-    } else out += deleteEscape(CHART_IMAGE_ID);
-    process.stdout.write(out);
-  };
-
-  // A chart takes a moment to render, so one overtaken by a newer change is dropped.
-  let latest = 0;
-  const update = async () => {
-    const mine = ++latest;
-    const tail = bottom().length;
-    const plotRows = Math.min(PLOT_ROWS, rows() - FRAME_ROWS - top().length - (tail > 0 ? tail + 1 : 0) - 1 - FOOT_LINES);
-    let next: ChartBlock | null = null;
-    if (trace && plotRows >= MIN_PLOT_ROWS && width() >= MIN_CHART_WIDTH) {
-      const o = controls.mode === 'view' ? plans?.outcomes[savedIndex()] : highlighted();
-      next = await chartBlock(withPlan(trace, plans, o?.strategy), width(), tier, plotRows).catch(() => null);
-    }
-    if (mine !== latest) return;
-    chart = next;
-    draw();
-  };
-
-  const loadPlans = (picture = store && loadPicture(store, Date.now(), storedRates(store) ?? DEFAULT_RATES)) => {
-    if (!store) return;
-    const before = highlighted()?.strategy;
-    // Saving or clearing a plan moves the pace the limits are drawn against.
-    if (frame) frame = { ...frame, picture };
-    plans = planState(store, picture, Date.now());
-    if (!plans) controls = { ...controls, mode: 'view' };
-    // Opening the menu starts on the saved plan, or the suggested one.
-    const want = controls.mode === 'view' ? (plans?.saved?.strategy ?? plans?.recommended) : before;
-    controls = { ...controls, selected: Math.max(0, plans?.outcomes.findIndex(o => o.strategy === want) ?? 0) };
-  };
-
-  const run = (effect: Effect) => {
-    if (effect === 'open') {
-      Bun.spawn(['xdg-open', SETTINGS_URL], { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }).unref();
-      return;
-    }
-    const strategy = highlighted()?.strategy;
-    if (!store || !plans || !strategy) return;
-    if (effect === 'save') choose(store, plans, strategy, controls.draft.trim(), Date.now());
-    if (effect === 'clear') savePlan(store, null, Date.now());
-    loadPlans();
-  };
+  const overlay = new Overlay(process.stdin.isTTY ? [] : screenRows(await Bun.stdin.text()));
 
   const closed = new Promise<void>(resolve => {
     input.on('data', (chunk: string | Buffer) => {
-      const before = controls;
-      let acted = false;
-      for (const key of accepted(chunk.toString(), controls.mode)) {
-        const menu = { plans: plans?.outcomes.length ?? 0, saved: savedIndex(), note: plans?.saved?.note ?? '' };
-        const { state, effect } = press(controls, key, menu);
-        controls = state;
-        if (effect === 'close') return resolve();
-        if (!effect) continue;
-        acted = true;
-        problem = '';
-        try {
-          run(effect);
-        } catch (error) {
-          problem = `not saved: ${error instanceof Error ? error.message : 'unknown error'}`;
-        }
-      }
-      if (!acted && controls === before) return;
-      // Leaving without saving forgets where the highlight was.
-      if (!acted && controls.mode === 'view') loadPlans(frame?.picture ?? null);
-      void update();
+      if (overlay.type(chunk.toString())) resolve();
     });
   });
-
-  // The spinner rewrites only the footer, so the image is not sent again per tick.
-  const spin = () => {
-    const { box } = panel();
-    const at = origin(box, cols(), rows());
-    process.stdout.write(moveTo(at.top + box.length - 2, at.left + 2) + clip(footer()));
-  };
-
-  process.stdout.on('resize', () => void update());
-  draw();
-
-  let spinning: ReturnType<typeof setInterval> | undefined;
-  const settle = () => {
-    clearInterval(spinning);
-    spinner = '';
-  };
-  const load = async () => {
-    try {
-      for await (const next of usageFrames(store, refreshApart)) {
-        settle();
-        frame = next;
-        if (store) trace = loadTrace(store, Date.now(), storedRates(store) ?? DEFAULT_RATES);
-        loadPlans(next.picture);
-        let tick = 0;
-        if (!next.final) {
-          spinner = SPINNER.frames[0];
-          spinning = setInterval(() => {
-            spinner = SPINNER.frames[++tick % SPINNER.frames.length];
-            spin();
-          }, SPINNER.interval);
-        }
-        await update();
-      }
-    } catch (error) {
-      settle();
-      failure = (error instanceof Error ? error.message : 'unknown error').split('\n');
-      await update();
-    }
-  };
-  // With nothing stored the first answer is a request away, so the panel says so.
-  if (!store?.latestSnapshot('oauth')) {
-    failure = [chalk.hex(DETAIL_HEX)('Fetching usage data...')];
-    draw();
-  }
-  void load();
+  process.stdout.on('resize', () => void overlay.update());
+  overlay.draw();
+  void overlay.load();
 
   await closed;
-  settle();
-  latest++;
+  overlay.close();
   input.setRawMode(false);
   process.stdout.write(deleteEscape(CHART_IMAGE_ID) + SHOW_CURSOR);
   // The terminal handle and the refresh still running would keep the process alive.

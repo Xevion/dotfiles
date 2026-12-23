@@ -2,19 +2,18 @@ import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { fetchOAuthUsage } from '../api.ts';
 import { readToken } from '../auth.ts';
-import { DEFAULT_RATES } from '../estimate.ts';
 import { shouldFetch } from '../pace.ts';
-import { loadPicture, storedRates } from '../picture.ts';
+import { loadPicture, type Picture } from '../picture.ts';
 import { refreshLimits } from '../refresh.ts';
 import { notify, pendingReminder } from '../remind.ts';
 import { importLocalReadings } from '../sources.ts';
-import { defaultStorePath, openStore, type Store } from '../store.ts';
+import { openDefaultStore, type Store } from '../store.ts';
 
 // A hook fires on every turn of every session, so its request is cut off well inside
 // the hook timeout.
-export const HOOK_FETCH_TIMEOUT_MS = 4000;
+const FETCH_TIMEOUT_MS = 4000;
 
-export function transcriptsOf(sessionTranscript: string): string[] {
+function transcriptsOf(sessionTranscript: string): string[] {
   const paths = [sessionTranscript];
   const subagents = join(sessionTranscript.replace(/\.jsonl$/, ''), 'subagents');
   if (existsSync(subagents)) {
@@ -25,26 +24,39 @@ export function transcriptsOf(sessionTranscript: string): string[] {
   return paths;
 }
 
-async function readLimits(store: Store): Promise<void> {
-  const token = await readToken();
-  await refreshLimits(store, () => fetchOAuthUsage(token.token, token.source, HOOK_FETCH_TIMEOUT_MS));
+/** Asks for the limits; false when there was no answer. */
+async function readLimits(store: Store): Promise<boolean> {
+  try {
+    const login = await readToken();
+    await refreshLimits(store, () => fetchOAuthUsage(login, FETCH_TIMEOUT_MS));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-/** Sends a due reminder, after asking for the limits so a reset already spent is not named. */
-async function remind(store: Store, asked: boolean): Promise<void> {
-  const pending = () => {
+function worthReading(picture: Picture | null, now: number): boolean {
+  const shown = picture?.shown ?? null;
+  return shouldFetch({
+    ageMs: shown ? now - shown.ts : Infinity,
+    shown: shown ? Math.ceil(shown.weekly) : null,
+    estimate: picture?.estimate.weekly ?? 0,
+    spentSince: picture?.spentSinceShown ?? 0,
+  });
+}
+
+/** Reads the limits when that should show something new, and sends a reminder that has come due. */
+async function react(store: Store): Promise<void> {
+  const due = () => {
     const now = Date.now();
-    return pendingReminder(store, loadPicture(store, now, storedRates(store) ?? DEFAULT_RATES), now);
+    const picture = loadPicture(store, now);
+    return { reminder: pendingReminder(store, picture, now), read: worthReading(picture, now) };
   };
-  let reminder = pending();
-  if (reminder && !asked) {
-    // Without an answer the stored state has to do: a needless reminder beats a lost reset.
-    await readLimits(store).catch(() => {});
-    reminder = pending();
-  }
-  if (!reminder) return;
-  // Marked first, so sessions ending together do not all send it.
-  store.setMark(reminder.mark, Date.now());
+  let { reminder, read } = due();
+  // A reminder is checked against fresh limits, so a reset already spent is not named. Without
+  // an answer the stored state has to do: a needless reminder beats a lost reset.
+  if ((read || reminder) && (await readLimits(store))) ({ reminder } = due());
+  if (!reminder || !store.claim(reminder.mark, Date.now())) return;
   if (!(await notify(reminder))) store.clearMark(reminder.mark);
 }
 
@@ -58,25 +70,14 @@ async function remind(store: Store, asked: boolean): Promise<void> {
 export async function runHook(): Promise<void> {
   try {
     const input = JSON.parse(await Bun.stdin.text()) as { transcript_path?: unknown };
-    const store = openStore(defaultStorePath());
+    const store = openDefaultStore();
     try {
       if (typeof input.transcript_path === 'string') {
         for (const path of transcriptsOf(input.transcript_path)) store.ingestTranscript(path);
       }
       importLocalReadings(store);
-
-      const now = Date.now();
-      const picture = loadPicture(store, now, storedRates(store) ?? DEFAULT_RATES);
-      const shown = picture?.shown ?? null;
-      const due = shouldFetch({
-        ageMs: shown ? now - shown.ts : Infinity,
-        shown: shown ? Math.ceil(shown.weekly) : null,
-        estimate: picture?.estimate.weekly ?? 0,
-        spentSince: picture?.spentSinceShown ?? 0,
-      });
       // Only the token endpoint is read here: the browser session is used on demand.
-      if (due) await readLimits(store).catch(() => {});
-      await remind(store, due);
+      await react(store);
     } finally {
       store.close();
     }

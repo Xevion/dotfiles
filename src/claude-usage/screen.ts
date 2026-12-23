@@ -1,6 +1,8 @@
 import { createLogUpdate } from 'log-update';
-import ora from 'ora';
-import { options } from './options.ts';
+import ora, { spinners } from 'ora';
+import { isVerbose } from './debug.ts';
+
+export const SPINNER = spinners.dots;
 
 /**
  * Shows the stored state at once and replaces it in place when the refresh lands. Only
@@ -8,9 +10,9 @@ import { options } from './options.ts';
  * table alone, with no control codes.
  */
 export class Screen {
-  private readonly live = Boolean(process.stdout.isTTY) && !options.verbose;
+  private readonly live = Boolean(process.stdout.isTTY) && !isVerbose();
   private readonly log = createLogUpdate(process.stdout);
-  private readonly spinner = ora({ text: 'Fetching usage data...', isSilent: !process.stderr.isTTY || options.verbose, discardStdin: false });
+  private readonly spinner = ora({ text: 'Fetching usage data...', isSilent: !process.stderr.isTTY || isVerbose(), discardStdin: false });
   private pending = false;
 
   /** A frame that a later one will replace; shown only on a terminal. */

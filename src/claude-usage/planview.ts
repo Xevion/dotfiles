@@ -1,17 +1,13 @@
 /** The plan choices as text, for the overlay and the plan command. */
 
 import chalk from 'chalk';
+import { clock, monthDay } from './format.ts';
 import { STRATEGY_LABELS, holdUntil, type Outcome, type SavedPlan, type Strategy } from './plan.ts';
 import type { PlanState } from './planstate.ts';
 import { promoAt } from './promo.ts';
-import { DETAIL_HEX, LABEL_HEX, getColorForPercentage } from './theme.ts';
+import { PALETTE, getColorForPercentage } from './theme.ts';
 
-const label = chalk.hex(LABEL_HEX);
-const accent = chalk.hex('#E8D4A2');
-const dim = chalk.hex(DETAIL_HEX);
-
-export const clock = (ts: number) => new Date(ts).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-const day = (ts: number) => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const { label, accent, detail: dim } = PALETTE;
 
 const MIN_LOCKED_HOURS = 1;
 const TAG_COLS = 'suggested'.length;
@@ -96,10 +92,10 @@ export function planLines(state: PlanState, { selected, draft = null, width = In
   } else if (saved?.note) {
     lines.push(`  ${dim('Note: ')}${label(saved.note.length > room ? saved.note.slice(0, room - 3) + '...' : saved.note)}`);
   }
-  lines.push(...prose(dim(`Projected from ${basis}${promo ? `, usage counting ${promo.factor}x until ${day(promo.to)}` : ''}.`), width));
+  lines.push(...prose(dim(`Projected from ${basis}${promo ? `, usage counting ${promo.factor}x until ${monthDay(promo.to)}` : ''}.`), width));
 
   if (schedule && schedule.weeks.length > 0) {
-    const weeks = schedule.weeks.map(day).join(', ');
+    const weeks = schedule.weeks.map(monthDay).join(', ');
     const text = schedule.fills ? `one each in the weeks of ${weeks}, once Fable runs out.` : `only when Fable runs out. Last good weeks: ${weeks}.`;
     lines.push(...prose(dim(`Fable resets: ${text}`), width));
   }
