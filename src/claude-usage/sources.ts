@@ -1,7 +1,7 @@
 /**
  * Readings and transcripts that other programs already left on disk. Using them costs
- * no request: the statusline polls the limits on its own, the desktop app keeps a
- * month of samples, and archived sessions hold token counts from before the log began.
+ * no request: the desktop app keeps a month of samples, and archived sessions hold
+ * token counts from before the log began.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
@@ -10,7 +10,6 @@ import { join } from 'path';
 import type { Store } from './store.ts';
 import { DAY_MS } from './time.ts';
 
-const STATUSLINE_CACHE_DIR = join(homedir(), '.cache', 'ccstatusline');
 const DESKTOP_HISTORY = join(homedir(), '.config', 'Claude', 'plan-usage-history.json');
 const ARCHIVE_ROOT = join(homedir(), '.claude', 'archive');
 const PROJECTS_ROOT = join(homedir(), '.claude', 'projects');
@@ -55,21 +54,6 @@ export function ingestRecentTranscripts(store: Store, now: number = Date.now(), 
   store.setMark(SCAN_MARK, now);
 }
 
-/** The newest usage file the statusline wrote; its mtime is when the limits were read. */
-function importStatuslineCache(store: Store, dir: string = STATUSLINE_CACHE_DIR): void {
-  if (!existsSync(dir)) return;
-  let newest: { path: string; mtime: number } | null = null;
-  for (const name of readdirSync(dir)) {
-    if (!/^usage(-[0-9a-f]+)?\.json$/.test(name)) continue;
-    const path = join(dir, name);
-    const mtime = Math.floor(statSync(path).mtimeMs);
-    if (!newest || mtime > newest.mtime) newest = { path, mtime };
-  }
-  if (!newest) return;
-  if (newest.mtime <= (store.latestSnapshot('ccstatusline')?.lastSeen ?? 0)) return;
-  store.recordSnapshot('ccstatusline', readFileSync(newest.path, 'utf8'), newest.mtime);
-}
-
 /** Samples the desktop app took since the last import. */
 function importDesktopHistory(store: Store, path: string = DESKTOP_HISTORY): void {
   if (!existsSync(path)) return;
@@ -88,12 +72,10 @@ function importDesktopHistory(store: Store, path: string = DESKTOP_HISTORY): voi
 }
 
 export function importLocalReadings(store: Store): void {
-  for (const step of [importStatuslineCache, importDesktopHistory]) {
-    try {
-      step(store);
-    } catch {
-      // A source that cannot be read is only a missing data point.
-    }
+  try {
+    importDesktopHistory(store);
+  } catch {
+    // A source that cannot be read is only a missing data point.
   }
 }
 

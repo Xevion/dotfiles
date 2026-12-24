@@ -58,16 +58,6 @@ const desired: Record<string, unknown> = {
           },
         ],
       },
-      {
-        matcher: "Skill",
-        hooks: [
-          {
-            type: "command",
-            command: "ccstatusline --hook",
-            timeout: 5,
-          },
-        ],
-      },
     ],
     // Appends the session's token spend to the claude-usage event log.
     ...Object.fromEntries(
@@ -86,23 +76,12 @@ const desired: Record<string, unknown> = {
         ],
       ]),
     ),
-    UserPromptSubmit: [
-      {
-        hooks: [
-          {
-            type: "command",
-            command: "ccstatusline --hook",
-            timeout: 5,
-          },
-        ],
-      },
-    ],
   },
   worktree: { baseRef: "head" }, // branch off local HEAD; origin/<default> runs stale
   statusLine: {
     type: "command",
-    // Installed by mise (npm:ccstatusline); bunx @latest hits the registry on every repaint.
-    command: "ccstatusline",
+    // CCometixLine, installed by mise; its layout is ~/.claude/ccline/config.toml.
+    command: "ccline",
     padding: 0,
     refreshInterval: 10,
   },

@@ -245,9 +245,8 @@ history report. `src/claude-usage.ts` is only the command line; the rest is in
   backfills from the transcripts on disk and the `~/.claude/archive` tarballs.
 - **Readings.** The limits come from the OAuth usage endpoint, called with the Claude Code
   token, the query Claude Code itself sends (which adds the limit-reset inventory) and the
-  User-Agent of the Claude Code installed here. ccstatusline already polls that endpoint
-  every three minutes while a session is open and the desktop app keeps its own samples,
-  so both files are imported as readings at no request cost.
+  User-Agent of the Claude Code installed here. The desktop app keeps its own samples,
+  which are imported as readings at no request cost.
 - **When a request is made.** Opening the display always asks, showing the stored state
   first and replacing it when the answer arrives. The hook asks only when the token log
   predicts the shown percentage has moved (`shouldFetch` in `pace.ts`), and stays away
@@ -302,6 +301,7 @@ home/dot_claude/
 ├── CLAUDE.md.tmpl           # Claude Code: includes common-rules + subagent guidance
 ├── modify_settings.json     # chezmoi modify_ shim: shells out to dot_modify_settings.ts
 ├── dot_modify_settings.ts   # deep-merges managed keys (incl. permissions from meta/permissions.ts) into ~/.claude/settings.json
+├── ccline/config.toml       # Status line layout (CCometixLine); its editor rewrites the deployed copy, so re-add after using it
 ├── agents/                  # Custom subagent definitions
 ├── skills/                  # Skill definitions
 └── commands/                # Slash command definitions (shared with OpenCode via symlinks)

@@ -13,6 +13,7 @@ claude-settings.json
 .claude/.credentials.json
 .claude/backups
 .claude/cache
+.claude/ccline/state
 .claude/chrome
 .claude/debug
 .claude/file-history

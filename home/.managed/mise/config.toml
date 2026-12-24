@@ -132,8 +132,8 @@ trufflehog = "latest"
 kubectl = "latest"
 "npm:cline" = "latest"
 "npm:wrangler" = "latest"
-# Claude Code's status line and two of its hooks call this on every repaint.
-"npm:ccstatusline" = "latest"
+# Claude Code's status line (the `ccline` binary), run on every repaint.
+"github:Haleclipse/CCometixLine" = "latest"
 
 # Git-sourced Python CLIs stay on uv; mise's pipx backend resolves these as GitHub
 # release slugs and 404s. Reinstall with:

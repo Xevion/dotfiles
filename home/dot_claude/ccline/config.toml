@@ -1,0 +1,30 @@
+version = 2
+palette = "nord"
+skin = "powerline"
+glyphs = "nerd"
+color_depth = "truecolor"
+
+[powerline]
+join = "arrow"
+end = "arrow"
+
+[git]
+cache_ms = 5000
+
+[update]
+check = false
+
+[[line]]
+left = [
+  { metric = "model", icon = "", color = "#BF616A", fg = "#ECEFF4" },
+  { metric = "context", widget = "bar", bar = "blocks", cells = 16, format = "{tokens}/{window} ({pct}%)", icon = "", color = "#EBCB8B", fg = "#2E3440", levels = [[85, "crit"]] },
+  { metric = "quota.7d", widget = "text", format = "Weekly {pct}%[ {arrow}][ · {left}]", icon = "", color = "#5E81AC", fg = "#FDF6E3", levels = [[80, "warn"], [95, "crit"]] },
+  { metric = "git", format = "{branch}[ {ahead}][ {behind}]", color = "#A3BE8C", fg = "#2E3440" },
+  { metric = "cmd", icon = "", color = "#A3BE8C", fg = "#2E3440", options = { run = "git --no-optional-locks diff HEAD --shortstat | sed -nE 's/.*changed//; s/[^0-9]*([0-9]+) insertion[^,]*/+\\1/; s/, ([0-9]+) deletion.*/ -\\1/; p'", cache_s = 15, sample = "+12 -3" } },
+]
+
+[[line]]
+left = [
+  { metric = "dir", icon = "", color = "#88C0D0", fg = "#2E3440", options = { style = "short" } },
+  { metric = "cost", icon = "", color = "#B48EAD", fg = "#2E3440" },
+]
