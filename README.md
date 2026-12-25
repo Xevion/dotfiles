@@ -67,8 +67,6 @@ chezmoi unmanaged ~/ -t -p absolute
 - Automatic package/script install/setup
     - Neovim
     - VS Code
-- Terminal startup for when configs changed, out of date, etc.
-    - Ideally, this would run on a timer and only fetch the latest status upon terminal startup, keeping startup times low.
 - GitHub Language Attributes Script
     - Automatically update the language attributes for GitHub repositories
     - Prehook for commits, updates .gitattributes

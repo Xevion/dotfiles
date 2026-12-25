@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Tells an interactive shell when the dotfiles are behind, unpushed, uncommitted
+# or not applied.
+#
+#   dotfiles-status banner   print the last result, refreshing it in the background
+#   dotfiles-status check    refresh the result now (fetches from the remote)
+#   dotfiles-status          check, then print
+#
+# The banner never waits for the network or for chezmoi. It only reads a small
+# file, so it can run on every shell startup.
+set -uo pipefail
+
+REPO="$HOME/.local/share/chezmoi"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-status"
+RESULT="$CACHE/result"
+# chezmoi writes here on every apply, which makes an older result out of date.
+APPLIED="$HOME/.config/chezmoi/chezmoistate.boltdb"
+MAX_AGE_MINUTES=360
+
+refs() {
+  git -C "$REPO" rev-parse HEAD '@{upstream}' 2>/dev/null | tr '\n' ' '
+}
+
+count() {
+  git -C "$REPO" rev-list --count "$1" 2>/dev/null || echo 0
+}
+
+check() {
+  mkdir -p "$CACHE"
+  # mkdir is atomic everywhere; flock is missing on macOS. A lock left by a
+  # killed check is dropped once it is older than any check could run.
+  find "$CACHE/lock" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null
+  mkdir "$CACHE/lock" 2>/dev/null || return 0
+  trap 'rmdir "$CACHE/lock" 2>/dev/null' EXIT
+
+  # Offline is normal on a laptop: the counts then come from the last fetch.
+  GIT_TERMINAL_PROMPT=0 git -C "$REPO" \
+    -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 fetch --quiet 2>/dev/null
+
+  local parts=() n pending
+  n=$(count 'HEAD..@{upstream}')
+  ((n > 0)) && parts+=("$n behind")
+  n=$(count '@{upstream}..HEAD')
+  ((n > 0)) && parts+=("$n unpushed")
+  n=$(git -C "$REPO" status --porcelain 2>/dev/null | wc -l)
+  ((n > 0)) && parts+=("$((n)) uncommitted")
+  if pending=$(chezmoi status 2>/dev/null </dev/null); then
+    n=$(printf '%s' "$pending" | grep -c .)
+    ((n > 0)) && parts+=("$n not applied")
+  else
+    parts+=("chezmoi status fails")
+  fi
+
+  local text=""
+  if ((${#parts[@]} > 0)); then
+    text=$(printf ', %s' "${parts[@]}")
+    text=${text:2}
+  fi
+  printf '%s\n%s\n' "$(refs)" "$text" >"$RESULT.tmp"
+  mv -f "$RESULT.tmp" "$RESULT"
+}
+
+show() {
+  local text
+  text=$(sed -n 2p "$RESULT" 2>/dev/null)
+  [[ -n "$text" ]] && printf '\033[33mdotfiles:\033[0m %s\n' "$text"
+  return 0
+}
+
+fresh() {
+  [[ -f "$RESULT" ]] || return 1
+  [[ "$APPLIED" -nt "$RESULT" ]] && return 1
+  [[ "$(sed -n 1p "$RESULT")" == "$(refs)" ]]
+}
+
+case "${1:-}" in
+  banner)
+    [[ -d "$REPO/.git" ]] || exit 0
+    if fresh; then
+      show
+      [[ -z "$(find "$RESULT" -mmin +$MAX_AGE_MINUTES 2>/dev/null)" ]] && exit 0
+    fi
+    nohup "$0" check >/dev/null 2>&1 </dev/null &
+    ;;
+  check) check ;;
+  "")
+    check
+    show
+    [[ -n "$(sed -n 2p "$RESULT")" ]] || echo "dotfiles: up to date"
+    ;;
+  *)
+    echo "usage: dotfiles-status [banner|check]" >&2
+    exit 2
+    ;;
+esac

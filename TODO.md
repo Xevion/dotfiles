@@ -110,7 +110,6 @@ VS Code, Cursor and Zed settings and keybindings are managed; JetBrains has keym
 ## Workflow tooling
 
 - [ ] Drift check: a script that shows what differs between source and target, with fuzzy search over config diffs
-- [ ] Tell me at terminal startup when configs are out of date, checking on a timer so startup stays fast
 - [ ] "Unmanaged files" workflow (see the README's Status section)
 - [ ] Safer apply: change preview, a snapshot before applying, a rollback mechanism, and documented rollback procedures
 - [ ] Interactive wizard for new machines, and device-specific configuration

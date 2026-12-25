@@ -180,6 +180,10 @@ Hooks are TypeScript scripts run by Bun before chezmoi applies changes:
 | `hooks/.init_pre.ts` | `chezmoi init` | Fetch age key from Doppler, write to `~/key.txt` |
 | `hooks/.update_pre.ts` | `chezmoi update --init` | Same as init (workaround for `--init` flag behavior) |
 
+`dotfiles-status` (`home/dot_local/bin/`) tells each new shell when the dotfiles are behind, unpushed,
+uncommitted or not applied. Its banner prints a cached result and refreshes it in the background when it
+is over six hours old, or when a push, pull or apply has made it out of date.
+
 `run_onchange_*` scripts run during apply when their content hash changes:
 
 | Script | When | Purpose |
