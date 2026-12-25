@@ -1,12 +1,12 @@
 {{ if eq .chezmoi.os "linux" -}}
 #!/bin/bash
-# Builds the `guard` Claude Code hook into ~/.claude/hooks/guard. The crate
-# lives in its own repo at ~/projects/guard, so this is a convenience: `just
-# install` there does the same thing. The hash below is the source digest at
-# render time, so this re-runs when the crate changes; a missing repo or
-# toolchain skips the build and leaves the existing hook in place. While no
-# hook is installed the time is rendered in too, so every apply tries again.
-# hash: {{ output "sh" "-c" (print "find " .chezmoi.homeDir "/projects/guard/src " .chezmoi.homeDir "/projects/guard/Cargo.toml " .chezmoi.homeDir "/projects/guard/Cargo.lock -type f 2>/dev/null | sort | xargs -r cat | sha256sum || true") }}
+# Builds the `guard` Claude Code hook into ~/.claude/hooks/guard from the last
+# commit of ~/projects/guard, so unfinished edits there never become the live
+# hook; `just install` in that repo deploys the working tree on purpose. Re-runs
+# when the commit changes. A missing repo or toolchain skips the build and leaves
+# the existing hook in place. While no hook is installed the time is rendered in
+# too, so every apply tries again.
+# commit: {{ output "sh" "-c" (print "git -C " .chezmoi.homeDir "/projects/guard rev-parse HEAD 2>/dev/null || true") | trim }}
 {{ if not (stat (joinPath .chezmoi.homeDir ".claude/hooks/guard")) -}}
 # hook missing at {{ now | date "2006-01-02T15:04:05" }}
 {{ end -}}
@@ -14,6 +14,7 @@ set -euo pipefail
 
 CRATE="{{ .chezmoi.homeDir }}/projects/guard"
 OUT="{{ .chezmoi.homeDir }}/.claude/hooks/guard"
+BUILD="{{ .chezmoi.homeDir }}/.cache/build-guard"
 
 skip() {
   echo "[build-guard] $1; skipping"
@@ -27,7 +28,12 @@ command -v cargo >/dev/null 2>&1 || skip "cargo not found"
 [[ -d "$CRATE" ]] || skip "crate not cloned at $CRATE"
 
 echo "[build-guard] Building guard (release)"
-cargo build --release --manifest-path "$CRATE/Cargo.toml" --quiet || skip "build failed"
-install -Dm755 "$CRATE/target/release/guard" "$OUT"
+rm -rf "$BUILD/src"
+mkdir -p "$BUILD/src"
+# -m stamps files with the current time: cargo compares mtimes, and archived
+# files carry the commit's, which can predate the previous build.
+git -C "$CRATE" archive HEAD | tar -xm -C "$BUILD/src"
+cargo build --release --manifest-path "$BUILD/src/Cargo.toml" --target-dir "$BUILD/target" --quiet || skip "build failed"
+install -Dm755 "$BUILD/target/release/guard" "$OUT"
 echo "[build-guard] Installed -> $OUT"
 {{ end -}}
