@@ -121,6 +121,14 @@ key.txt
 
 {{ end }}
 
+{{/* Proprietary NVIDIA driver only */}}
+{{ if not (lookPath "nvidia-settings") }}
+
+.config/autostart/nvidia-tearfree.desktop
+.local/bin/nvidia-tearfree.sh
+
+{{ end }}
+
 {{/* Windows Only Files */}}
 {{ if (not (eq .chezmoi.os "windows")) }}
 
