@@ -22,8 +22,15 @@ if [[ ! -f "$SRC" ]]; then
   exit 0
 fi
 
+# A fresh clone has no node_modules, and the compile resolves imports from there.
+bun install --cwd "{{ .chezmoi.homeDir }}/projects/timeline-revival/cli" --frozen-lockfile
+
 echo "[build-git-revival] Compiling git revival → $OUT"
-bun build --compile "$SRC" --outfile "$OUT"
+# Not worth failing the whole apply; the next change to the CLI tries again.
+if ! bun build --compile "$SRC" --outfile "$OUT"; then
+  echo "[build-git-revival] build failed; skipping" >&2
+  exit 0
+fi
 chmod +x "$OUT"
 echo "[build-git-revival] Done"
 {{ end -}}
