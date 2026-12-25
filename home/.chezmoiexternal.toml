@@ -67,4 +67,26 @@
     url = "https://github.com/dracula/gtk/archive/f3c876d8c97f9bb504c98592a8d96770e70585bb.tar.gz"
     stripComponents = 1
     exact = true
+
+# Ringboard clipboard manager; the window is built by setup-ringboard
+[".local/bin/ringboard"]
+    type = "file"
+    executable = true
+    url = "https://github.com/SUPERCILEX/clipboard-history/releases/download/0.17.0/x86_64-unknown-linux-gnu-ringboard"
+    [".local/bin/ringboard".checksum]
+        sha256 = "d590520c34008fdc199d2ce6f19eae8bc4d23a4363f37b7efee491988a07e461"
+
+[".local/bin/ringboard-server"]
+    type = "file"
+    executable = true
+    url = "https://github.com/SUPERCILEX/clipboard-history/releases/download/0.17.0/x86_64-unknown-linux-gnu-ringboard-server"
+    [".local/bin/ringboard-server".checksum]
+        sha256 = "d9eb374ff6e4fe574f55eeb01309c8e05c21ae1c2eae032163992411fdb2bc5e"
+
+[".local/bin/ringboard-x11"]
+    type = "file"
+    executable = true
+    url = "https://github.com/SUPERCILEX/clipboard-history/releases/download/0.17.0/x86_64-unknown-linux-gnu-ringboard-x11"
+    [".local/bin/ringboard-x11".checksum]
+        sha256 = "03591b67c0ca6220281c08d9df062096a8dd5ebf0c2c98077017a66e47f504e9"
 {{ end }}

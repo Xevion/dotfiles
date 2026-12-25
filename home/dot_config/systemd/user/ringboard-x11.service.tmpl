@@ -1,0 +1,17 @@
+{{ if and (eq .chezmoi.os "linux") (not .wsl) (lookPath "gnome-shell") -}}
+[Unit]
+Description=Ringboard X11 clipboard watcher
+Documentation=https://github.com/SUPERCILEX/clipboard-history
+Requires=ringboard-server.service
+After=ringboard-server.service graphical-session.target
+BindsTo=graphical-session.target
+
+[Service]
+Type=exec
+Environment=RUST_LOG=warn
+ExecStart=%h/.local/bin/ringboard-x11
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
+{{ end -}}

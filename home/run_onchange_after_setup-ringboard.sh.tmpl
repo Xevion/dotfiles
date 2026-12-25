@@ -1,0 +1,41 @@
+{{ if and (eq .chezmoi.os "linux") (not .wsl) (lookPath "gnome-shell") -}}
+#!/bin/bash
+# Builds the Ringboard window and starts its services. The server, watcher and
+# CLI are prebuilt (.chezmoiexternal.toml), but the prebuilt window needs a newer
+# glibc than Pop!_OS 22.04 has. Keep VERSION the same as the one there.
+# units: {{ include "dot_config/systemd/user/ringboard-server.service.tmpl" | sha256sum }} {{ include "dot_config/systemd/user/ringboard-x11.service.tmpl" | sha256sum }}
+# config: {{ include "dot_config/ringboard/x11.toml.tmpl" | sha256sum }}
+set -euo pipefail
+
+VERSION="0.17.0"
+CRATE="clipboard-history-egui"
+
+# The history holds whatever was copied, so keep other accounts out.
+mkdir -p "$HOME/.local/share/clipboard-history"
+chmod 700 "$HOME/.local/share/clipboard-history"
+
+build_window() {
+  local target
+  target="$(mktemp -d "$HOME/.cache/ringboard-build.XXXXXX")"
+  trap 'rm -rf "$target"' RETURN
+  rustup run nightly rustc --version >/dev/null 2>&1 \
+    || rustup toolchain install nightly --profile minimal --no-self-update || return 1
+  CARGO_TARGET_DIR="$target" cargo +nightly install "$CRATE" --version "$VERSION" --locked \
+    --no-default-features --features x11 --root "$HOME/.local"
+}
+
+if ! command -v rustup >/dev/null 2>&1; then
+  echo "[ringboard] rustup not found, so the window is not built" >&2
+elif ! cargo install --list --root "$HOME/.local" | grep -q "^$CRATE v$VERSION:"; then
+  build_window || echo "[ringboard] the window failed to build" >&2
+fi
+
+if ! systemctl --user show-environment >/dev/null; then
+  echo "[ringboard] no user systemd session, skipping service setup"
+  exit 0
+fi
+systemctl --user daemon-reload
+systemctl --user enable ringboard-x11.service
+systemctl --user restart ringboard-server.service ringboard-x11.service \
+  || echo "[ringboard] services failed to start; see: journalctl --user -u ringboard-x11" >&2
+{{ end -}}

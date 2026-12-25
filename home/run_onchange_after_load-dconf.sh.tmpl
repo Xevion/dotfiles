@@ -65,6 +65,26 @@ def update(name, add, drop):
 
 update("disabled-extensions", DISABLE, ENABLE)
 update("enabled-extensions", ENABLE, DISABLE)
+
+# Custom shortcuts live in one list, so add to it instead of replacing it, and
+# take Super+V away from any other entry.
+MEDIA = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings"
+RINGBOARD = f"{MEDIA}/ringboard/"
+
+
+def write(key, value):
+    subprocess.check_call(["/usr/bin/dconf", "write", key, repr(value)])
+
+
+shortcuts = read(MEDIA)
+for path in shortcuts:
+    if path != RINGBOARD and read(f"{path}binding") == "<Super>v":
+        write(f"{path}binding", "")
+write(f"{RINGBOARD}name", "Clipboard history")
+write(f"{RINGBOARD}command", "{{ .chezmoi.homeDir }}/.local/bin/ringboard-egui toggle")
+write(f"{RINGBOARD}binding", "<Super>v")
+if RINGBOARD not in shortcuts:
+    write(MEDIA, shortcuts + [RINGBOARD])
 PYTHON
 echo "[load-dconf] Loaded the shared GNOME settings"
 {{ end -}}
