@@ -1,9 +1,9 @@
 {{ if and (eq .chezmoi.os "linux") (not .wsl) -}}
 #!/bin/bash
-# Clones the private repos that the build scripts compile binaries from. Runs
+# Clones the repos that the build scripts compile from. Runs
 # before the apply, so the files that check for a checkout already see it. An
 # existing checkout is never touched, and a failed clone never fails the apply.
-{{ range $repo := list "guard" "linear-local" "timeline-revival" -}}
+{{ range $repo := list "guard" "linear-local" "timeline-revival" "real-vitals" "system-menu" -}}
 {{ if not (stat (joinPath $.chezmoi.homeDir "projects" $repo)) -}}
 # {{ $repo }} missing at {{ now | date "2006-01-02T15:04:05" }}, so this re-runs until it is cloned
 {{ end -}}
@@ -13,7 +13,7 @@ set -euo pipefail
 PROJECTS="{{ .chezmoi.homeDir }}/projects"
 mkdir -p "$PROJECTS"
 
-for repo in guard linear-local timeline-revival; do
+for repo in guard linear-local timeline-revival real-vitals system-menu; do
   [[ -e "$PROJECTS/$repo" ]] && continue
   echo "[clone-projects] Cloning Xevion/$repo"
   if ! GIT_TERMINAL_PROMPT=0 git clone -q "https://github.com/Xevion/$repo.git" "$PROJECTS/$repo"; then

@@ -1,0 +1,25 @@
+{{ if eq .chassis "laptop" -}}
+# Slower than the defaults to save battery: about 1% of a core instead of 4%.
+[cpu]
+interval_ms = 500
+
+[memory]
+interval_ms = 1000
+
+[network]
+interval_ms = 500
+
+[disk]
+throughput_interval_ms = 500
+{{ else -}}
+[disk]
+{{ end -}}
+mode = "explicit"
+{{ if stat "/mnt/bulk" -}}
+mounts = ["/", "/mnt/bulk", "/mnt/storage"]
+
+[disk.labels]
+"/mnt/bulk" = "Bulk"
+{{ else -}}
+mounts = ["/"]
+{{ end -}}

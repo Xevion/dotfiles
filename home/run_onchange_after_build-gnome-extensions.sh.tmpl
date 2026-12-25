@@ -1,0 +1,30 @@
+{{ if and (eq .chezmoi.os "linux") (not .wsl) (lookPath "gnome-shell") -}}
+#!/bin/bash
+# Builds and installs my GNOME Shell extensions from the last commit of their
+# repos in ~/projects, never from uncommitted edits. Re-runs when a commit
+# changes; a missing repo or tool skips that extension.
+{{ range $repo := list "real-vitals" "system-menu" -}}
+# {{ $repo }}: {{ output "sh" "-c" (print "git -C " $.chezmoi.homeDir "/projects/" $repo " rev-parse HEAD 2>/dev/null || true") | trim }}
+{{ end -}}
+set -euo pipefail
+
+build() {
+  local repo="$1" package_dir="$2"
+  local crate="$HOME/projects/$repo" dir="$HOME/.cache/build-gnome-extensions/$repo"
+  [[ -d "$crate" ]] || { echo "[build-gnome-extensions] $repo is not cloned; skipping"; return 0; }
+
+  # Keeps target/, so a rebuild only compiles what changed.
+  mkdir -p "$dir"
+  find "$dir" -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
+  # -m stamps files with the current time, since cargo compares mtimes.
+  git -C "$crate" archive HEAD | tar -xm -C "$dir"
+  (cd "$dir/$package_dir" && bun install --frozen-lockfile) && (cd "$dir" && just install)
+}
+
+for tool in bun just cargo; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "[build-gnome-extensions] $tool not found; skipping"; exit 0; }
+done
+
+build real-vitals packages/extension || echo "[build-gnome-extensions] real-vitals failed to build" >&2
+build system-menu . || echo "[build-gnome-extensions] system-menu failed to build" >&2
+{{ end -}}
