@@ -115,6 +115,14 @@ test("banner refreshes in the background when there is no result", async () => {
   expect(existsSync(result)).toBe(true);
 });
 
+test("waits for a check that is already running", async () => {
+  commit(repo, "local");
+  const lock = join(home, ".cache/dotfiles-status/lock");
+  mkdirSync(lock, { recursive: true });
+  Bun.spawn(["sh", "-c", `sleep 0.7; rmdir ${lock}`]);
+  expect(run([SCRIPT])).toBe("dotfiles: 1 unpushed");
+});
+
 test("banner is silent without a dotfiles checkout", () => {
   rmSync(repo, { recursive: true });
   expect(run([SCRIPT, "banner"])).toBe("");

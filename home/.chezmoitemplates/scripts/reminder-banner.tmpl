@@ -5,15 +5,15 @@
 if test -d ~/reminders; and command -q reminder.ts
     reminder.ts banner
 end
-if command -q dotfiles-status
-    dotfiles-status banner
+if test -x ~/.local/bin/dotfiles-status
+    ~/.local/bin/dotfiles-status banner
 end
 {{- else if eq .shell "bash" }}
 # Display reminder banner (clickable links in supported terminals)
 if [ -d ~/reminders ] && command -v reminder.ts &>/dev/null; then
     reminder.ts banner
 fi
-if command -v dotfiles-status &>/dev/null; then
-    dotfiles-status banner
+if [ -x ~/.local/bin/dotfiles-status ]; then
+    ~/.local/bin/dotfiles-status banner
 fi
 {{- end }}

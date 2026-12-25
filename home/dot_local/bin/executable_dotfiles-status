@@ -30,7 +30,7 @@ check() {
   # mkdir is atomic everywhere; flock is missing on macOS. A lock left by a
   # killed check is dropped once it is older than any check could run.
   find "$CACHE/lock" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null
-  mkdir "$CACHE/lock" 2>/dev/null || return 0
+  mkdir "$CACHE/lock" 2>/dev/null || return 1
   trap 'rmdir "$CACHE/lock" 2>/dev/null' EXIT
 
   # Offline is normal on a laptop: the counts then come from the last fetch.
@@ -82,9 +82,18 @@ case "${1:-}" in
     fi
     nohup "$0" check >/dev/null 2>&1 </dev/null &
     ;;
-  check) check ;;
+  check) check || true ;;
   "")
-    check
+    # A new shell may have just started a check, and its result may predate the
+    # latest change, so wait for it and then run another.
+    for ((i = 0; i < 60; i++)); do
+      check && break
+      sleep 0.5
+    done
+    if ((i == 60)); then
+      echo "dotfiles: another check is still running" >&2
+      exit 1
+    fi
     show
     [[ -n "$(sed -n 2p "$RESULT")" ]] || echo "dotfiles: up to date"
     ;;
