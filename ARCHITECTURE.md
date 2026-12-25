@@ -196,13 +196,14 @@ is over six hours old, or when a push, pull or apply has made it out of date.
 | `run_onchange_before_setup-intellij-keymaps.ts.tmpl` | Keymap files change | Symlink JetBrains keymaps |
 | `run_onchange_after_compile-bun-binaries.sh.tmpl` | Any `.ts` file under `src/`, `package.json` or `bun.lock` changes | Compile every Bun binary to its deploy path |
 | `run_onchange_after_install-browser-skill-deps.sh.tmpl` | The browser skill's `package.json` or `bun.lock` changes | `bun install` in `~/.claude/skills/browser`; skips without `bun` |
-| `run_onchange_before_clone-projects.sh.tmpl` | Every apply while a repo is missing | Clone the private `guard`, `linear-local` and `timeline-revival` repos into `~/projects`; never touches an existing checkout |
+| `run_onchange_before_clone-projects.sh.tmpl` | Every apply while a repo is missing | Clone `guard`, `linear-local`, `timeline-revival`, `real-vitals` and `system-menu` into `~/projects`; never touches an existing checkout |
 | `run_onchange_after_build-guard.sh.tmpl` | A new commit in `~/projects/guard`, or every apply while the hook is missing | Build the `guard` hook from the last commit, never from uncommitted edits; skips when that repo is not cloned, and warns if that leaves no hook installed |
 | `run_onchange_after_build-screen-pick.sh.tmpl` | Any non-test file in `src/screen-pick` changes | Build `screen-pick` into `~/.local/bin`; skips without `go` |
 | `run_onchange_after_compile-git-revival.sh.tmpl` | Private CLI source changes | Build `git-revival` when the repo is cloned |
 | `run_onchange_after_build-linear-proxy.sh.tmpl` | `~/projects/linear-local` crate changes | Build `linear-proxy` into `~/.local/bin`; skips when that repo is not cloned |
 | `run_onchange_after_setup-linear-proxy-service.sh.tmpl` | The crate or `linear-proxy.service` changes | Enable and restart the `linear-proxy` user service; skips without a user systemd session |
-| `run_onchange_after_load-dconf.sh.tmpl` | `home/.managed/dconf/shared.ini` or the extension list changes | Merge the shared GNOME settings into dconf and switch off the extensions it lists; unlisted keys keep their local value |
+| `run_onchange_after_load-dconf.sh.tmpl` | `home/.managed/dconf/*.ini` or the extension lists change | Merge the shared GNOME settings into dconf (plus `laptop.ini` on laptops) and switch the listed extensions on or off; unlisted keys and extensions keep their local state |
+| `run_onchange_after_build-gnome-extensions.sh.tmpl` | A new commit in `~/projects/real-vitals` or `~/projects/system-menu` | Build and install both extensions from their last commit; skips a repo that is not cloned |
 | `run_onchange_after_setup-mpv-flatpak.sh.tmpl` | Script changes (bump its `v` line to re-run) | Install the Flathub mpv and point it at the shared `~/.config/mpv` (`MPV_HOME`); `~/.local/bin/mpv` shadows the older distro mpv. uosc, thumbfast, memo and autoload are pinned in `.chezmoiexternal.toml` |
 | `run_onchange_after_deploy-firefox.{sh,ps1}.tmpl` | Any file in `firefox/` changes | Copy `policies.json`, autoconfig and actor modules into the Firefox Developer Edition install dir (`/opt/firefox-dev`, or Program Files from an elevated shell), and `userContent.css` into each `*.dev-edition-default` profile's `chrome/` |
 

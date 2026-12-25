@@ -1,23 +1,70 @@
 {{ if and (eq .chezmoi.os "linux") (not .wsl) (lookPath "dconf") (lookPath "gnome-shell") -}}
 #!/bin/bash
 # Loads the shared GNOME settings and switches extensions on or off to match.
+# Third-party extensions come from .chezmoiexternal.toml, and my own from
+# build-gnome-extensions. One the Shell has not seen yet starts at next login.
 set -euo pipefail
 
-# Absent over SSH, but both tools can still reach a logged-in desktop session.
+# Absent over SSH, but dconf can still reach a logged-in desktop session.
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}"
 
-DISABLE=(
-  # Opens the Pop launcher on Super, on top of ArcMenu. Super+/ still opens it.
-  pop-cosmic@system76.com
-)
+if ! dpkg -s arc-theme >/dev/null 2>&1; then
+  sudo apt-get install -y arc-theme || echo "[load-dconf] arc-theme is missing, so the day theme will not load" >&2
+fi
 
-# Homebrew's builds of these tools cannot see the system's GNOME schemas.
 /usr/bin/dconf load / <<'SETTINGS'
 {{ include ".managed/dconf/shared.ini" | trim }}
 SETTINGS
+{{ if eq .chassis "laptop" }}
+/usr/bin/dconf load / <<'SETTINGS'
+{{ include ".managed/dconf/laptop.ini" | trim }}
+SETTINGS
+{{ end }}
+# Edits the lists directly because gnome-extensions refuses to enable one that
+# the running Shell has not loaded. Unlisted extensions are left alone.
+/usr/bin/python3 -I - <<'PYTHON'
+import ast
+import subprocess
 
-for uuid in "${DISABLE[@]}"; do
-  /usr/bin/gnome-extensions disable "$uuid" || echo "[load-dconf] could not disable $uuid" >&2
-done
+ENABLE = [
+    "arcmenu@arcmenu.com",
+    "pop-shell@system76.com",
+    "user-theme@gnome-shell-extensions.gcampax.github.com",
+    "just-perfection-desktop@just-perfection",
+    "nightthemeswitcher@romainvigier.fr",
+    "advanced-alt-tab@G-dH.github.com",
+    "windowIsReady_Remover@nunofarruca@gmail.com",
+    "real-vitals@xevion.dev",
+    "system-menu@xevion.dev",
+]
+DISABLE = [
+    # Opens the Pop launcher on Super, on top of ArcMenu. Super+/ still opens it.
+    "pop-cosmic@system76.com",
+    "cosmic-dock@system76.com",
+    "dash-to-dock-cosmic-@halfmexicanhalfamazing@gmail.com",
+    "ding@rastersoft.com",
+    "blur-my-shell@aunetx",
+    "clipboard-indicator@tudmotu.com",
+    "Vitals@CoreCoding.com",
+]
+
+
+def read(key):
+    out = subprocess.check_output(["/usr/bin/dconf", "read", key], text=True).strip()
+    return ast.literal_eval(out.removeprefix("@as ")) if out else []
+
+
+def update(name, add, drop):
+    key = f"/org/gnome/shell/{name}"
+    old = read(key)
+    new = [u for u in old if u not in drop] + [u for u in add if u not in old]
+    if new != old:
+        value = repr(new) if new else "@as []"
+        subprocess.check_call(["/usr/bin/dconf", "write", key, value])
+
+
+update("disabled-extensions", DISABLE, ENABLE)
+update("enabled-extensions", ENABLE, DISABLE)
+PYTHON
 echo "[load-dconf] Loaded the shared GNOME settings"
 {{ end -}}

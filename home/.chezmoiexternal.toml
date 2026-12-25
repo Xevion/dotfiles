@@ -44,3 +44,27 @@
 [".config/mpv/scripts/autoload.lua"]
     type = "file"
     url = "https://raw.githubusercontent.com/mpv-player/mpv/v0.42.0/TOOLS/lua/autoload.lua"
+{{ if and (eq .chezmoi.os "linux") (not .wsl) (lookPath "gnome-shell") }}
+# GNOME Shell extensions, at the last versions that support Shell 42
+[".local/share/gnome-shell/extensions/just-perfection-desktop@just-perfection"]
+    type = "archive"
+    url = "https://extensions.gnome.org/extension-data/just-perfection-desktopjust-perfection.v26.shell-extension.zip"
+
+[".local/share/gnome-shell/extensions/nightthemeswitcher@romainvigier.fr"]
+    type = "archive"
+    url = "https://extensions.gnome.org/extension-data/nightthemeswitcherromainvigier.fr.v65.shell-extension.zip"
+
+[".local/share/gnome-shell/extensions/advanced-alt-tab@G-dH.github.com"]
+    type = "archive"
+    url = "https://extensions.gnome.org/extension-data/advanced-alt-tabG-dH.github.com.v61.shell-extension.zip"
+
+[".local/share/gnome-shell/extensions/windowIsReady_Remover@nunofarruca@gmail.com"]
+    type = "archive"
+    url = "https://extensions.gnome.org/extension-data/windowIsReady_Removernunofarrucagmail.com.v20.shell-extension.zip"
+
+[".themes/Dracula"]
+    type = "archive"
+    url = "https://github.com/dracula/gtk/archive/f3c876d8c97f9bb504c98592a8d96770e70585bb.tar.gz"
+    stripComponents = 1
+    exact = true
+{{ end }}
