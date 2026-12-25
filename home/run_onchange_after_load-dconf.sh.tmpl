@@ -1,0 +1,23 @@
+{{ if and (eq .chezmoi.os "linux") (not .wsl) (lookPath "dconf") (lookPath "gnome-shell") -}}
+#!/bin/bash
+# Loads the shared GNOME settings and switches extensions on or off to match.
+set -euo pipefail
+
+# Absent over SSH, but both tools can still reach a logged-in desktop session.
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}"
+
+DISABLE=(
+  # Opens the Pop launcher on Super, on top of ArcMenu. Super+/ still opens it.
+  pop-cosmic@system76.com
+)
+
+# Homebrew's builds of these tools cannot see the system's GNOME schemas.
+/usr/bin/dconf load / <<'SETTINGS'
+{{ include ".managed/dconf/shared.ini" | trim }}
+SETTINGS
+
+for uuid in "${DISABLE[@]}"; do
+  /usr/bin/gnome-extensions disable "$uuid" || echo "[load-dconf] could not disable $uuid" >&2
+done
+echo "[load-dconf] Loaded the shared GNOME settings"
+{{ end -}}
