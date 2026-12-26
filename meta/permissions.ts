@@ -842,6 +842,7 @@ const claudeExtras = {
     // the browser skill's servers: throwaway profiles, nothing logged in
     "mcp__chrome-devtools__*",
     "mcp__firefox-devtools__*",
+    "mcp__camoufox__*",
     // ark-ui (component doc/example lookup)
     "mcp__ark-ui__*",
     // blender: drives a locally running Blender instance (scene edits, renders, screenshots)
@@ -894,6 +895,8 @@ const claudeExtras = {
     "mcp__linear__delete_comment",
     "mcp__linear__delete_attachment",
     "mcp__claude_ai_Claude_Docs__delete",
+    // runs its code in the server process, outside the page
+    "mcp__camoufox__browser_run_code_unsafe",
   ] as string[],
 };
 

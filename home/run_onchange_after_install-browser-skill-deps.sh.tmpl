@@ -4,6 +4,8 @@
 # package.json hash: {{ include "dot_claude/skills/browser/package.json" | sha256sum }}
 # bun.lock hash: {{ include "dot_claude/skills/browser/bun.lock" | sha256sum }}
 # launch.ts hash: {{ include "dot_claude/skills/browser/launch.ts" | sha256sum }}
+# camoufox.py hash: {{ include "dot_claude/skills/browser/executable_camoufox.py" | sha256sum }}
+# camoufox.py.lock hash: {{ include "dot_claude/skills/browser/camoufox.py.lock" | sha256sum }}
 set -euo pipefail
 
 if ! command -v bun &>/dev/null; then
@@ -13,4 +15,10 @@ fi
 
 bun install --cwd "{{ .chezmoi.homeDir }}/.claude/skills/browser" --frozen-lockfile
 bun "{{ .chezmoi.homeDir }}/.claude/skills/browser/launch.ts" setup
+
+if ! command -v uv &>/dev/null; then
+  echo "[browser-skill] uv not found, skipping Camoufox"
+  exit 0
+fi
+"{{ .chezmoi.homeDir }}/.claude/skills/browser/camoufox.py" setup
 {{ end -}}

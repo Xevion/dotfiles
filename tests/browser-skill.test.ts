@@ -177,39 +177,65 @@ for (const engine of ["chrome", "firefox"] as const) {
       },
       40_000,
     );
-
-    test(
-      "the MCP server keeps one browser across calls and starts none before the first",
-      async () => {
-        const sdk = join(skill, "node_modules/@modelcontextprotocol/sdk/dist/esm/client");
-        const { Client } = await import(join(sdk, "index.js"));
-        const { StdioClientTransport } = await import(join(sdk, "stdio.js"));
-        const children = () => Bun.spawnSync(["pgrep", "-c", "-P", String(transport.pid)]).stdout.toString().trim();
-        const transport = new StdioClientTransport({
-          command: join(skill, "mcp.sh"),
-          args: [engine],
-          env: process.env,
-          stderr: "ignore",
-        });
-        const client = new Client({ name: "test", version: "0" });
-        await client.connect(transport);
-        try {
-          expect(children()).toBe("0");
-          const target = engine === "chrome" ? { pageId: 2 } : {};
-          await client.callTool({ name: engine === "chrome" ? "new_page" : "navigate_page", arguments: { url: String(server.url) } });
-          const count = async () => {
-            const result = await client.callTool({
-              name: "evaluate_script",
-              arguments: { function: "() => ({ count: (window.count = (window.count ?? 0) + 1) })", ...target },
-            });
-            return /"count":\s*(\d+)/.exec(result.content[0].text)?.[1];
-          };
-          expect([await count(), await count()]).toEqual(["1", "2"]);
-        } finally {
-          await client.close();
-        }
-      },
-      40_000,
-    );
   });
+}
+
+/** The browser processes started by `root`, at any depth: uv and node may sit in between. */
+const browsersUnder = (root: number): string[] => {
+  const rows = Bun.spawnSync(["ps", "-eo", "pid=,ppid=,comm="])
+    .stdout.toString()
+    .trim()
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/));
+  const below = (pid: string): string[] =>
+    rows.filter(([, parent]) => parent === pid).flatMap(([child, , name]) => [name!, ...below(child!)]);
+  return below(String(root)).filter((name) => /^(chrome|firefox|camou|cage|geckodriver)/.test(name));
+};
+
+const evaluated = /"n":\s*(\d+)/;
+const servers = [
+  { engine: "chrome", open: "new_page", evaluate: "evaluate_script", target: { pageId: 2 }, ready: available.chrome },
+  { engine: "firefox", open: "navigate_page", evaluate: "evaluate_script", target: {}, ready: available.firefox },
+  {
+    engine: "camoufox",
+    open: "browser_navigate",
+    evaluate: "browser_evaluate",
+    target: {},
+    ready: existsSync(join(homedir(), ".cache/browser-skill/camoufox-identity.json")),
+  },
+];
+for (const { engine, open, evaluate, target, ready } of servers) {
+  test.skipIf(!ready)(
+    `the ${engine} MCP server starts its browser on the first call and keeps it`,
+    async () => {
+      const sdk = join(skill, "node_modules/@modelcontextprotocol/sdk/dist/esm/client");
+      const { Client } = await import(join(sdk, "index.js"));
+      const { StdioClientTransport } = await import(join(sdk, "stdio.js"));
+      const transport = new StdioClientTransport({
+        command: join(skill, "mcp.sh"),
+        args: [engine],
+        env: process.env,
+        stderr: "ignore",
+      });
+      const client = new Client({ name: "test", version: "0" });
+      await client.connect(transport);
+      try {
+        const root = transport.pid;
+        expect(browsersUnder(root)).toEqual([]);
+        await client.callTool({ name: open, arguments: { url: String(server.url) } });
+        expect(browsersUnder(root)).not.toEqual([]);
+        const visit = async () => {
+          const result = await client.callTool({
+            name: evaluate,
+            arguments: { function: "() => ({ n: (window.visits = (window.visits ?? 0) + 1) })", ...target },
+          });
+          return evaluated.exec(result.content[0].text)?.[1];
+        };
+        expect([await visit(), await visit()]).toEqual(["1", "2"]);
+      } finally {
+        await client.close();
+      }
+    },
+    40_000,
+  );
 }

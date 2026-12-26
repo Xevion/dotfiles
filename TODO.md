@@ -27,7 +27,8 @@ Go rewrite of the kitty path pickers in `src/screen-pick`.
 
 ## browser skill
 
-- [ ] Check the hidden `cage` display on an NVIDIA GPU: Firefox under it has only been measured on Intel. `--gpu software` is the fallback
+- [ ] Check the hidden `cage` display on an NVIDIA GPU: Firefox and Camoufox under it have only been measured on Intel. `--gpu software` is the fallback for Firefox
+- [ ] Retire lumine's older Camoufox builds in `~/.cache/camoufox` (5.1 GB) once nothing on the host uses them; the skill keeps its own in `~/.cache/camoucat`
 
 ## AI tooling configuration
 

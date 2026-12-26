@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@mozilla/firefox-mcp": "0.11.2",
+    "@playwright/mcp": "0.0.78",
     "@puppeteer/browsers": "3.3.3",
     "chrome-devtools-mcp": "1.17.0",
     "geckodriver": "6.0.2",

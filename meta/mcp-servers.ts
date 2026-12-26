@@ -40,8 +40,8 @@ type Local = { command: string; args: string[] };
 type Server = (Remote | Local) & { only?: Format[] };
 
 // The browser skill starts these at the versions pinned in its package.json. Claude
-// loads tool schemas on demand; elsewhere their 90 tools would sit in every context.
-const browser = (engine: "chrome" | "firefox"): Server => ({
+// loads tool schemas on demand; elsewhere their 110 tools would sit in every context.
+const browser = (engine: "chrome" | "firefox" | "camoufox"): Server => ({
   command: join(homedir(), ".claude/skills/browser/mcp.sh"),
   args: [engine],
   only: process.platform === "linux" ? ["claude"] : [],
@@ -78,6 +78,7 @@ const allServers: Record<string, Server> = {
   },
   "chrome-devtools": browser("chrome"),
   "firefox-devtools": browser("firefox"),
+  camoufox: browser("camoufox"),
 };
 
 const servers: Record<string, Server> = Object.fromEntries(

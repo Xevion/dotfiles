@@ -1,10 +1,10 @@
 #!/bin/bash
-# Starts a pinned browser MCP server: mcp.sh chrome|firefox [server arguments]
+# Starts a pinned browser MCP server: mcp.sh chrome|firefox|camoufox [server arguments]
 # The browser opens on the first tool call, with a throwaway profile, and outlives single calls.
 set -euo pipefail
 
 dir=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-engine=${1:?usage: mcp.sh chrome|firefox}
+engine=${1:?usage: mcp.sh chrome|firefox|camoufox}
 shift
 
 case $engine in
@@ -23,6 +23,9 @@ case $engine in
     export PATH SE_OFFLINE=true SE_AVOID_STATS=true
     exec node "$dir/node_modules/.bin/firefox-mcp" \
       --firefoxPath "$dir/firefox.sh" --toolPreset developer "$@"
+    ;;
+  camoufox)
+    exec "$dir/camoufox.py" mcp "$@"
     ;;
   *)
     echo "unknown engine: $engine" >&2
