@@ -1,7 +1,4 @@
 # Stale fish shell files (sources deleted/renamed, targets left behind)
-.config/fish/conf.d/fzf.fish
-.config/fish/conf.d/sdk.fish
-.config/fish/functions/sdk.fish
 .config/fish/functions/z.fish
 
 # reminder.fish replaced by Bun-based ~/.local/bin/reminder
