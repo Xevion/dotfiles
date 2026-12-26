@@ -195,7 +195,7 @@ is over six hours old, or when a push, pull or apply has made it out of date.
 | `run_onchange_before_setup-wsl-gpg.sh.tmpl` | GPG setup script changes | Symlink Windows GPG into WSL |
 | `run_onchange_before_setup-intellij-keymaps.ts.tmpl` | Keymap files change | Symlink JetBrains keymaps |
 | `run_onchange_after_compile-bun-binaries.sh.tmpl` | Any `.ts` file under `src/`, `package.json` or `bun.lock` changes | Compile every Bun binary to its deploy path |
-| `run_onchange_after_install-browser-skill-deps.sh.tmpl` | The browser skill's `package.json` or `bun.lock` changes | `bun install` in `~/.claude/skills/browser`; skips without `bun` |
+| `run_onchange_after_install-browser-skill-deps.sh.tmpl` | The browser skill's `package.json`, `bun.lock` or `launch.ts` changes | `bun install` in `~/.claude/skills/browser`, then download the Chrome for Testing and geckodriver builds it pins; skips without `bun` |
 | `run_onchange_before_clone-projects.sh.tmpl` | Every apply while a repo is missing | Clone `guard`, `linear-local`, `timeline-revival`, `real-vitals` and `system-menu` into `~/projects`; never touches an existing checkout |
 | `run_onchange_after_build-guard.sh.tmpl` | A new commit in `~/projects/guard`, or every apply while the hook is missing | Build the `guard` hook from the last commit, never from uncommitted edits; skips when that repo is not cloned, and warns if that leaves no hook installed |
 | `run_onchange_after_build-screen-pick.sh.tmpl` | Any non-test file in `src/screen-pick` changes | Build `screen-pick` into `~/.local/bin`; skips without `go` |
@@ -216,6 +216,11 @@ machines keep the official server. The name stays `linear`, so `mcp__linear__*` 
 their permissions are unchanged. The unit (`dot_config/systemd/user/linear-proxy.service.tmpl`)
 renders empty, and so deploys nothing, off Linux or without the checkout. The daemon's upstream
 login is `linear-proxy login`, run once by hand; it is not managed here.
+
+`chrome-devtools` and `firefox-devtools` in `meta/mcp-servers.ts` are local stdio servers, started by
+`mcp.sh` in the browser skill and registered for Claude Code on Linux only. The skill's `firefox.sh`
+runs a hardlinked mirror of `/opt/firefox-dev` without the policies and autoconfig below, which would
+otherwise install every extension into each test profile. `tests/browser-skill.test.ts` covers both.
 
 The Firefox files are copied, not symlinked: Firefox's sandboxed content processes
 can read the install dir but not `$HOME`, and the actor modules load in content.

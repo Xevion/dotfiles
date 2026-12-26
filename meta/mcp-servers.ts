@@ -7,6 +7,9 @@
 // <linear_proxy> is any non-empty string; the claude template passes it only on
 // machines where the linear-proxy checkout exists.
 
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 type Format = "opencode" | "claude" | "codex";
 
 const [, , format, context7Key = "", exaKey = "", linearProxy = ""] = process.argv as [
@@ -23,15 +26,26 @@ if (!format || !["opencode", "claude", "codex"].includes(format)) {
   process.exit(1);
 }
 
-type Server = {
+type Remote = {
   url: string;
   headers?: Record<string, string>;
   oauth?: boolean;
-  only?: Format[];
   tools?: Record<string, Record<string, string>>;
   // Per-format replacement for url/headers/oauth; the server keeps its name.
-  override?: Partial<Record<Format, Pick<Server, "url" | "headers" | "oauth">>>;
+  override?: Partial<Record<Format, Pick<Remote, "url" | "headers" | "oauth">>>;
 };
+
+type Local = { command: string; args: string[] };
+
+type Server = (Remote | Local) & { only?: Format[] };
+
+// The browser skill starts these at the versions pinned in its package.json. Claude
+// loads tool schemas on demand; elsewhere their 90 tools would sit in every context.
+const browser = (engine: "chrome" | "firefox"): Server => ({
+  command: join(homedir(), ".claude/skills/browser/mcp.sh"),
+  args: [engine],
+  only: process.platform === "linux" ? ["claude"] : [],
+});
 
 const allServers: Record<string, Server> = {
   context7: {
@@ -62,17 +76,23 @@ const allServers: Record<string, Server> = {
       ? { claude: { url: "http://127.0.0.1:7421/mcp" } }
       : undefined,
   },
+  "chrome-devtools": browser("chrome"),
+  "firefox-devtools": browser("firefox"),
 };
 
 const servers: Record<string, Server> = Object.fromEntries(
   Object.entries(allServers)
     .filter(([, s]) => !s.only || s.only.includes(format))
-    .map(([name, s]) => [name, { ...s, ...s.override?.[format] }]),
+    .map(([name, s]) => [name, "url" in s ? { ...s, ...s.override?.[format] } : s]),
 );
 
 function formatOpenCode(): unknown {
   const out: Record<string, unknown> = {};
   for (const [name, s] of Object.entries(servers)) {
+    if ("command" in s) {
+      out[name] = { type: "local", command: [s.command, ...s.args] };
+      continue;
+    }
     const block: Record<string, unknown> = { type: "remote", url: s.url };
     if (s.headers) block.headers = s.headers;
     if (s.oauth) block.oauth = {};
@@ -88,6 +108,10 @@ function formatClaude(): unknown {
   // Claude's MCP schema has no OAuth field; linear uses its own flow.
   const required: Record<string, unknown> = {};
   for (const [name, s] of Object.entries(servers)) {
+    if ("command" in s) {
+      required[name] = { type: "stdio", command: s.command, args: s.args };
+      continue;
+    }
     const block: Record<string, unknown> = { type: "http", url: s.url };
     if (s.headers) block.headers = s.headers;
     required[name] = block;
@@ -100,6 +124,10 @@ function formatCodex(): string {
   const lines: string[] = [];
   for (const [name, s] of Object.entries(servers)) {
     lines.push(`[mcp_servers.${name}]`);
+    if ("command" in s) {
+      lines.push(`command = ${JSON.stringify(s.command)}`, `args = ${JSON.stringify(s.args)}`, "");
+      continue;
+    }
     lines.push(`url = ${JSON.stringify(s.url)}`);
     if (s.headers) {
       const pairs = Object.entries(s.headers)

@@ -839,6 +839,9 @@ const claudeExtras = {
     "mcp__rustdoc-mcp__*",
     // web: local-web-fetch server (read-only URL fetch and search, same trust level as built-in WebFetch)
     "mcp__web__*",
+    // the browser skill's servers: throwaway profiles, nothing logged in
+    "mcp__chrome-devtools__*",
+    "mcp__firefox-devtools__*",
     // ark-ui (component doc/example lookup)
     "mcp__ark-ui__*",
     // blender: drives a locally running Blender instance (scene edits, renders, screenshots)
