@@ -25,6 +25,10 @@ Go rewrite of the kitty path pickers in `src/screen-pick`.
 - [ ] `events.db` repeats session id and project path on every row (136 MB after the full backfill); intern them if it grows faster than is comfortable (transcripts can be re-ingested into a new schema)
 - [ ] Usage before 2026-08-06 exists only as daily totals in `~/.claude/stats-cache.json`; import them if the history report should reach further back
 
+## browser skill
+
+- [ ] Check the hidden `cage` display on an NVIDIA GPU: Firefox under it has only been measured on Intel. `--gpu software` is the fallback
+
 ## AI tooling configuration
 
 Permissions, rules and Linear conventions (audit of 2026-09-16 and after).

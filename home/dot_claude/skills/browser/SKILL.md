@@ -1,6 +1,6 @@
 ---
 name: browser
-description: Use before launching any browser from a script or shell: headless renders and screenshots, scripted browsing, testing an unpacked or unsigned extension, logged-in pages that need credentials, or watching a live page. Gives the one launcher that pins the browser binary, profile directory and GPU mode, so a session never rolls its own.
+description: "Use before launching or driving any browser: headless renders and screenshots, checking a page for console errors or overflow, scripted browsing, a long-running browser driven through MCP tools, testing an unpacked or unsigned extension, or logged-in pages that need credentials. Gives the one launcher that pins the browser binary, profile directory and GPU mode, so a session never rolls its own."
 ---
 
 # Browser
@@ -10,48 +10,60 @@ Pick the lightest tool that does the job.
 | Need | Use |
 |---|---|
 | Read a public page | `curl`, then the `web` MCP (`fetch`/`grep`), which renders through Camoufox when needed |
-| Screenshot or script a page | `launch.ts shot`, or `launch()` from your own Bun script |
+| Screenshot a page, or check it for errors | `launch.ts shot` |
+| Poke at one page over many steps | the `firefox-devtools` or `chrome-devtools` MCP tools (see MCP servers) |
+| A scripted flow | `launch()` from your own Bun script |
 | Test an unpacked extension | `launch.ts shot --ext DIR`, either engine |
 | A page behind a login | `--auth NAME` (see Auth) |
-| Watch or drive a live page like the Chrome extension does | `launch.ts debug`, then attach `chrome-devtools-mcp --browserUrl` |
 
-Never run `google-chrome --headless`, `playwright install`, `puppeteer browsers install` or a `--user-data-dir=/tmp/...` profile by hand; a guard rule warns on the first. The claude-in-chrome extension tools drive the user's real Chrome and cannot run Firefox, headless or extensions under test.
+Never run `google-chrome --headless`, `/opt/firefox-dev/firefox`, `playwright install`, `puppeteer browsers install` or a `--user-data-dir=/tmp/...` profile by hand. The claude-in-chrome extension tools drive the user's real Chrome and cannot run Firefox, headless or extensions under test.
 
-## Launcher
-
-`~/.claude/skills/browser/launch.ts`, run with Bun. Dependencies (`puppeteer-core`) are installed there by `chezmoi apply` whenever the skill's `package.json` or `bun.lock` changes; `node_modules` is not part of the chezmoi source. If an import fails, run `bun install` in that directory.
+## shot
 
 ```sh
 bun ~/.claude/skills/browser/launch.ts shot <url> <out.png> \
-  [--engine chrome|firefox] [--ext DIR]... [--profile NAME] \
-  [--gpu software|real] [--size 1280x800] [--wait MS] [--full] [--auth NAME] [--headed]
-bun ~/.claude/skills/browser/launch.ts debug [--port 9222] [--ext DIR]...
+  [--engine chrome|firefox] [--size 390x844,1600x1000] [--scheme light,dark] \
+  [--wait-for SELECTOR] [--wait MS] [--selector SELECTOR] [--full] [--timeout MS] \
+  [--ext DIR]... [--profile NAME] [--auth NAME] [--gpu software|real] [--headed]
 ```
 
-From a script: `import { launch } from "/home/xevion/.claude/skills/browser/launch.ts"`, then `const s = await launch({ engine, extensions, gpu, profile })`, use `s.browser` (a puppeteer `Browser`), and `await s.close()`.
+- Several sizes or schemes give one file each, `out-390x844-dark.png`; the suffix names only what varies.
+- Each shot prints the HTTP status, then console errors and warnings, uncaught exceptions, failed requests and horizontal overflow. No lines under a shot means none were seen. Problems do not change the exit code.
+- Use `--wait-for` for content that arrives late. `--wait` is for animations with nothing to wait on.
+- `--selector` captures one element.
 
-What is pinned:
+## Scripts
 
-- **chrome**: the newest Chrome for Testing in `~/.cache/puppeteer/chrome/` (146 today). Branded `/usr/bin/google-chrome` is never used: it ignores `--load-extension`.
-- **firefox**: `/opt/firefox-dev/firefox` (Developer Edition, which allows unsigned add-ons; the launcher sets `xpinstall.signatures.required=false`).
+`import { launch, watch, applyAuth } from "/home/xevion/.claude/skills/browser/launch.ts"`, then `const s = await launch({ engine, scheme, extensions, gpu, profile })`, use `s.browser` (a puppeteer `Browser`), and `await s.close()`. `watch(page)`, called before navigating, returns the array that `shot` prints. Keep one session for the whole script: a launch takes seconds, a new page does not. `scheme` is fixed per browser, because Firefox cannot emulate it per page.
+
+## MCP servers
+
+`firefox-devtools` and `chrome-devtools` are registered for Claude Code in every project (`meta/mcp-servers.ts` in the dotfiles), through `mcp.sh`. The browser starts on the first tool call and stays up between calls with its tabs and page state, so later calls take milliseconds. It ends with the session. Profiles are throwaway and nothing is logged in.
+
+- Firefox starts at about 1280x635. Call `set_viewport_size` before judging a layout.
+- Chrome closes after 30 idle minutes and reopens on the next call, losing its tabs.
+- A server killed with SIGKILL leaves its Firefox running. A normal exit does not.
+
+## What is pinned
+
+- **chrome**: the Chrome for Testing build named in `launch.ts`, in `~/.cache/puppeteer`. Branded `/usr/bin/google-chrome` is never used, because it ignores `--load-extension`.
+- **firefox**: `firefox.sh`, which runs `/opt/firefox-dev` through a hardlinked mirror in `~/.cache/browser-skill/firefox`. The real install directory carries the user's `policies.json` and autoconfig, which put all of their extensions into every profile, Dark Reader included. The mirror has none of that, and rebuilds itself when Firefox updates.
 - **profile**: `scratch` (default) is a fresh directory under `~/.local/state/browser-profiles/scratch/`, removed on close, on exit and on SIGINT/SIGTERM. Any other name is kept under `persistent/NAME`.
-- **gpu**: `real` (default) is ANGLE on Vulkan with the GTX 1080 Ti. `software` is SwiftShader, deterministic and GPU-free; pass it for reproducible renders. Both were confirmed on `chrome://gpu`; `real` reports WebGL as hardware accelerated at reduced performance.
+- **scheme**: `light` unless asked, never the desktop's theme.
+- **gpu**: `real` (default) or `software`. Pass `software` for reproducible renders. Headless Firefox always composites on the CPU, so `real` gives it a window on a hidden `cage` display instead; without `cage` installed it says so and falls back to the CPU.
 
-Behaviours measured on this machine:
+`chezmoi apply` installs the dependencies and runs `launch.ts setup`, which downloads the pinned Chrome and geckodriver. If something is missing, run `bun install` in the skill directory, then `setup`. To upgrade, edit the versions in `launch.ts` or `package.json`.
 
-- Chrome loads unpacked extensions through `--load-extension`. Puppeteer 26.2's `installExtension` and `enableExtensions: [paths]` fail on Chrome for Testing 146 (`Extensions.getExtensions` does not exist there), so the launcher does not use them for Chrome.
-- Firefox loads extensions through `browser.installExtension(dir)` over WebDriver BiDi. A manifest needs `browser_specific_settings.gecko.id`.
-- A screenshot taken straight after `setViewport` and `goto` comes out tiled and doubled; the launcher waits two animation frames first.
-- `debug` (headed, persistent profile `debug`, real GPU, fixed port) was checked only headless: the port answered `/json/version` with an extension loaded. The headed window was not opened.
+Known behaviour:
+
+- Firefox loads extensions through `browser.installExtension(dir)`. A manifest needs `browser_specific_settings.gecko.id`.
+- A screenshot taken straight after `setViewport` and `goto` comes out tiled and doubled; `shot` waits two animation frames first, and a script of your own must too.
+- Firefox reports a generic WebGL renderer name, so it cannot tell you which GPU is in use. Measure frame rate instead.
 
 ## Auth
 
 Credentials live as plain files in `~/.local/state/browser-profiles/auth/` (mode 700, outside every repo): `NAME.json` holding `{ "cookies": [ ... ], "headers": { ... } }`, cookies in puppeteer's `CookieData` shape. `--auth NAME` or `applyAuth(page, NAME)` applies them before navigation. Never copy a credential into a repo, a report or a command line.
 
-## Live attach
+## Visible browser
 
-`debug` runs until the browser closes, so start it with the Bash tool's `run_in_background`, then point `chrome-devtools-mcp@1.16.0 --browserUrl=http://127.0.0.1:9222` at it. The user's own Chrome is never the target.
-
-## MCP servers
-
-Two pinned servers, added per project only where a page must be driven interactively: `chrome-devtools-mcp@1.16.0` and `@mozilla/firefox-mcp@0.11.2` (`--firefoxPath /opt/firefox-dev/firefox --toolPreset slim`). Never `@latest`. Whether `--firefoxPath` accepts a Camoufox binary is untested.
+`launch.ts debug [--port 9222] [--ext DIR]...` opens a Chrome window on the desktop with the persistent profile `debug`, and runs until it is closed, so start it with `run_in_background`. Only for when the user wants to watch or take part. The user's own browser is never the target.

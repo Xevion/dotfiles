@@ -1,8 +1,9 @@
 {{ if eq .chezmoi.os "linux" -}}
 #!/bin/bash
-# Installs the browser skill's dependencies beside its launcher.
+# Installs the browser skill's dependencies beside its launcher, and the browser builds it pins.
 # package.json hash: {{ include "dot_claude/skills/browser/package.json" | sha256sum }}
 # bun.lock hash: {{ include "dot_claude/skills/browser/bun.lock" | sha256sum }}
+# launch.ts hash: {{ include "dot_claude/skills/browser/launch.ts" | sha256sum }}
 set -euo pipefail
 
 if ! command -v bun &>/dev/null; then
@@ -11,4 +12,5 @@ if ! command -v bun &>/dev/null; then
 fi
 
 bun install --cwd "{{ .chezmoi.homeDir }}/.claude/skills/browser" --frozen-lockfile
+bun "{{ .chezmoi.homeDir }}/.claude/skills/browser/launch.ts" setup
 {{ end -}}
