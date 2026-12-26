@@ -120,7 +120,7 @@ def mcp(args: list[str]) -> None:
             "browserName": "firefox",
             "isolated": True,
             "launchOptions": {camel(k): v for k, v in options.items() if v is not None},
-            # The identity already sets the window size, and a page can see a viewport that disagrees.
+            # An emulated viewport would disagree with the window size, which a page can see.
             "contextOptions": {"viewport": None},
         },
         # Unnamed screenshots and logs would otherwise land in the project that is open.

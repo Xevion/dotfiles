@@ -43,8 +43,11 @@ bun ~/.claude/skills/browser/launch.ts shot <url> <out.png> \
 
 - `camoufox` is for general browsing: a Firefox patched to look like an ordinary visitor, with uBlock Origin, driven by Playwright's tools. Every session presents the same saved identity but starts with no cookies. It blocks ads and reports invented screen and hardware details, so never judge your own page in it. Unlike the other two, it does not report `navigator.webdriver`. That is why it exists, not a licence to solve a check it still meets.
 - `firefox-devtools` is for testing only: a plain Firefox Developer Edition with nothing added.
-- Both start at about 1280x635. Before judging a layout in `firefox-devtools`, call `set_viewport_size`. Leave the size alone in `camoufox`: it is part of the identity.
-- `camoufox` saves unnamed screenshots and logs in `~/.cache/browser-skill/camoufox-output`.
+- Both start at about 1280x635. Before judging a layout in `firefox-devtools`, call `set_viewport_size`. Leave the size alone in `camoufox`: `browser_resize` makes the page larger than its window, which a site can see.
+- `camoufox` saves downloads, logs and unnamed screenshots in `~/.cache/browser-skill/camoufox-output`. A screenshot given a relative `filename` lands in the open project instead.
+- `camoufox` uploads files only from the open project or that output directory, so copy anything else into the latter first. A refused upload leaves the file chooser open, which blocks the other tools until `browser_file_upload` is called again, without paths to cancel. `browser_drop` delivers an empty drop: use the page's file input with `browser_file_upload`.
+- `browser_evaluate` in `camoufox` shares the DOM with the page but not its variables: read those through `window.wrappedJSObject`.
+- Nobody can answer a permission prompt in `camoufox`, so a page that asks for location or notifications gets no reply.
 - Chrome and Camoufox close after 30 idle minutes and reopen on the next call, losing their tabs.
 - A server killed with SIGKILL leaves its Firefox running. A normal exit does not.
 

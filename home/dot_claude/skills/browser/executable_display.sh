@@ -1,5 +1,6 @@
 #!/bin/bash
 # Runs a command on a hidden GPU display that ends with it: display.sh COMMAND [ARG]...
+# DISPLAY_SH_X11=1 offers it X11 instead of Wayland, where Xwayland is installed.
 # Its file descriptors pass through, so a browser driven over a pipe works.
 set -euo pipefail
 
@@ -17,4 +18,14 @@ unset DISPLAY WAYLAND_DISPLAY
 # wlroots logs an error per frame on its headless output, so only the command keeps stderr.
 exec {err}>&2
 export DISPLAY_SH_ERR=$err
-exec cage -- bash -c 'err=$DISPLAY_SH_ERR; unset DISPLAY DISPLAY_SH_ERR; exec "$@" 2>&"$err" {err}>&-' _ "$@" 2>/dev/null
+exec cage -- bash -c '
+  err=$DISPLAY_SH_ERR
+  if [[ -n ${DISPLAY_SH_X11:-} && -n ${DISPLAY:-} ]]; then
+    export MOZ_ENABLE_WAYLAND=0 GDK_BACKEND=x11
+    unset WAYLAND_DISPLAY
+  else
+    unset DISPLAY
+  fi
+  unset DISPLAY_SH_ERR DISPLAY_SH_X11
+  exec "$@" 2>&"$err" {err}>&-
+' _ "$@" 2>/dev/null

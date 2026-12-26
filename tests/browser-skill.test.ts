@@ -38,14 +38,24 @@ const PAGE = `<!doctype html><title>page</title>
   setTimeout(() => document.body.insertAdjacentHTML("beforeend", '<div id="late">late</div>'), 300);
 </script>`;
 
+const PROMPTS = `<!doctype html><title>prompts</title>
+<button id="notify" onclick="Notification.requestPermission()">notify</button>
+<button id="locate" onclick="navigator.geolocation.getCurrentPosition(() => {})">locate</button>
+<a id="tab" href="/prompts" target="_blank">tab</a> <a id="save" href="/save">save</a>`;
+const pages: Record<string, string> = { "/": PAGE, "/prompts": PROMPTS };
+
 let server: ReturnType<typeof Bun.serve>;
 beforeAll(() => {
   server = Bun.serve({
     port: 0,
-    fetch: (request) =>
-      new URL(request.url).pathname === "/"
-        ? new Response(PAGE, { headers: { "content-type": "text/html" } })
-        : new Response("missing", { status: 404 }),
+    fetch: (request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/save") return new Response("x", { headers: { "content-disposition": "attachment" } });
+      const page = pages[pathname];
+      return page
+        ? new Response(page, { headers: { "content-type": "text/html" } })
+        : new Response("missing", { status: 404 });
+    },
   });
 });
 afterAll(() => {
@@ -192,6 +202,18 @@ const browsersUnder = (root: number): string[] => {
   return below(String(root)).filter((name) => /^(chrome|firefox|camou|cage|geckodriver)/.test(name));
 };
 
+const connect = async (engine: string) => {
+  const sdk = join(skill, "node_modules/@modelcontextprotocol/sdk/dist/esm/client");
+  const { Client } = await import(join(sdk, "index.js"));
+  const { StdioClientTransport } = await import(join(sdk, "stdio.js"));
+  const command = { command: join(skill, "mcp.sh"), args: [engine], env: process.env, stderr: "ignore" };
+  const transport = new StdioClientTransport(command);
+  const client = new Client({ name: "test", version: "0" });
+  await client.connect(transport);
+  return { client, root: transport.pid as number };
+};
+
+const camoufoxReady = existsSync(join(homedir(), ".cache/browser-skill/camoufox-identity.json"));
 const evaluated = /"n":\s*(\d+)/;
 const servers = [
   { engine: "chrome", open: "new_page", evaluate: "evaluate_script", target: { pageId: 2 }, ready: available.chrome },
@@ -201,26 +223,15 @@ const servers = [
     open: "browser_navigate",
     evaluate: "browser_evaluate",
     target: {},
-    ready: existsSync(join(homedir(), ".cache/browser-skill/camoufox-identity.json")),
+    ready: camoufoxReady,
   },
 ];
 for (const { engine, open, evaluate, target, ready } of servers) {
   test.skipIf(!ready)(
     `the ${engine} MCP server starts its browser on the first call and keeps it`,
     async () => {
-      const sdk = join(skill, "node_modules/@modelcontextprotocol/sdk/dist/esm/client");
-      const { Client } = await import(join(sdk, "index.js"));
-      const { StdioClientTransport } = await import(join(sdk, "stdio.js"));
-      const transport = new StdioClientTransport({
-        command: join(skill, "mcp.sh"),
-        args: [engine],
-        env: process.env,
-        stderr: "ignore",
-      });
-      const client = new Client({ name: "test", version: "0" });
-      await client.connect(transport);
+      const { client, root } = await connect(engine);
       try {
-        const root = transport.pid;
         expect(browsersUnder(root)).toEqual([]);
         await client.callTool({ name: open, arguments: { url: String(server.url) } });
         expect(browsersUnder(root)).not.toEqual([]);
@@ -239,3 +250,26 @@ for (const { engine, open, evaluate, target, ready } of servers) {
     40_000,
   );
 }
+
+test.skipIf(!camoufoxReady)(
+  "Camoufox survives closing its own popups",
+  async () => {
+    const { client } = await connect("camoufox");
+    const call = async (name: string, args: object) => {
+      const result = await client.callTool({ name: `browser_${name}`, arguments: args }, undefined, { timeout: 15_000 });
+      expect(result.isError, JSON.stringify(result.content)).toBeFalsy();
+    };
+    try {
+      await call("navigate", { url: `${server.url}prompts` });
+      for (const target of ["#notify", "#locate", "#save"]) await call("click", { target });
+      await call("wait_for", { time: 1 });
+      await call("take_screenshot", { type: "png", scale: "css" });
+      await call("click", { target: "#tab" });
+      await call("tabs", { action: "select", index: 0 });
+      await call("navigate", { url: String(server.url) });
+    } finally {
+      await client.close();
+    }
+  },
+  60_000,
+);
